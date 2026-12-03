@@ -16,6 +16,19 @@ verifies the complete local compiler path.
 - Corepack
 - Git
 
+The full source build includes Astro. Its Node requirement is separate from
+the requirements of packages that have already been built:
+
+| Use | Minimum Node.js |
+| --- | --- |
+| Install and build this workspace, including the docs site | 22.23.4 |
+| Run the built CLI or use `@anvil/compiler` | 22.19.0 |
+| Use `@anvil/fuzz` independently | 22.17.0 |
+
+The compiler floor avoids a Node 22.17 `fs.glob` failure when importing a
+directory containing symlinks. The CLI inherits that compiler requirement.
+CI tests each package at the minimum declared in its own `engines.node`.
+
 ```bash
 node --version
 corepack --version
