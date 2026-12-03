@@ -18,7 +18,7 @@ operation means, reported on every call.
 
 ## Prerequisites
 
-- Node.js 22.17 or later, pnpm 10, and a built checkout:
+- Node.js 22.23.4 or later, pnpm 10, and a built checkout:
   `pnpm install --frozen-lockfile && pnpm build`.
 - Python 3.9 or later for the Python SDK.
 - Compiled bundles with approved operations (`anvil compile`, `anvil approve`).

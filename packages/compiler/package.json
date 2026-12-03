@@ -4,7 +4,7 @@
   "description": "Anvil compiler loop — parse, normalize, enrich, and validate specs into AIR.",
   "type": "module",
   "engines": {
-    "node": ">=22.17"
+    "node": ">=22.23.4"
   },
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -32,7 +32,7 @@
     "@anvil/air": "workspace:*",
     "@anvil/grammar": "workspace:*",
     "@scalar/openapi-parser": "^0.28.8",
-    "fast-xml-parser": "^5.11.2",
+    "fast-xml-parser": "^5.12.1",
     "fflate": "^0.8.3",
     "gpt-tokenizer": "^3.4.0",
     "graphql": "^17.0.2",

@@ -12,7 +12,7 @@ verifies the complete local compiler path.
 
 ## Requirements
 
-- Node.js 22.17 or later
+- Node.js 22.23.4 or later
 - Corepack
 - Git
 

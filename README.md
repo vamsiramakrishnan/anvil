@@ -21,7 +21,7 @@ result, and execution plan.
 [Documentation](https://vamsiramakrishnan.github.io/anvil/) ·
 [Supported inputs](docs/SOURCE_FORMATS.md)
 
-Source install · Node.js 22.17+ · pnpm 10.33 · Apache-2.0
+Source install · Node.js 22.23.4+ · pnpm 10.33 · Apache-2.0
 
 ## From API to agent
 
