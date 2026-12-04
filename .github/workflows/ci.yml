@@ -108,6 +108,72 @@ jobs:
       - name: Gateway-estate differential gate
         run: node tools/corpus/run.mjs estates
 
+  minimum-runtime:
+    name: Minimum runtime (${{ matrix.package }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [cli, compiler, fuzz]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up build Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build package and dependencies
+        run: pnpm exec turbo run build --filter='@anvil/${{ matrix.package }}...'
+
+      - name: Read the package runtime requirement
+        id: runtime
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync, readFileSync } from 'node:fs';
+          const pkg = JSON.parse(readFileSync(`packages/${process.env.PACKAGE}/package.json`, 'utf8'));
+          const minimum = /^>=(\d+\.\d+\.\d+)$/.exec(pkg.engines.node)?.[1];
+          if (!minimum) throw new Error('Declare an exact minimum Node version in engines.node');
+          appendFileSync(process.env.GITHUB_OUTPUT, `node=${minimum}\n`);
+          JS
+
+      - name: Set up minimum runtime Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.runtime.outputs.node }}
+
+      # Invoke Node directly: pnpm's workspace engine check belongs to the
+      # build toolchain and must not impose Astro's floor on built packages.
+      - name: Import the built public entry point
+        run: node --input-type=module -e "await import('./packages/${{ matrix.package }}/dist/index.js')"
+
+      - name: Test at the declared minimum
+        run: node node_modules/vitest/vitest.mjs run packages/${{ matrix.package }}/src --maxWorkers=2
+
+      - name: Exercise the built CLI
+        if: matrix.package == 'cli'
+        run: |
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          node packages/cli/dist/bin-anvil.js --help >/dev/null
+          node packages/cli/dist/bin-anvil.js compile examples/payments/openapi.yaml \
+            --manifest examples/payments/anvil.yaml --service payments \
+            --out "$work/payments" --root "$work"
+          node packages/cli/dist/bin-anvil.js inspect "$work/payments"
+          test -f "$work/payments/air.yaml"
+          test -f "$work/payments/mcp/server.js"
+          test -f "$work/payments/skill/SKILL.md"
+
   mutation:
     name: Mutation gate ${{ matrix.shard }}/4
     runs-on: ubuntu-latest
@@ -217,7 +283,7 @@ jobs:
     # needed job failed, so that it fails too; skipped, it would count as
     # passed for a required check.
     if: ${{ !cancelled() }}
-    needs: [static, test, mutation, e2e]
+    needs: [static, test, minimum-runtime, mutation, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

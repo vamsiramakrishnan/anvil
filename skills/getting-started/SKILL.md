@@ -20,7 +20,7 @@ the packages. Remove what npm left (`node_modules/`, `package-lock.json`; keep
 the checked-in `pnpm-lock.yaml`) and follow the install below.
 
 ## Prerequisites
-- **Node.js ≥ 22.17** (`node --version`)
+- **Node.js ≥ 22.23.4** (`node --version`)
 - **pnpm 10.x** — `corepack enable` lets pnpm match the version this repo pins.
 - **git**. Nothing else: no database, no Docker, no cloud account.
 

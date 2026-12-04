@@ -12,7 +12,7 @@ when the goal is to invoke the capability.
 
 You need:
 
-- Node.js 22.17 or later and a built Anvil checkout;
+- Node.js 22.23.4 or later and a built Anvil checkout;
 - one regular file or one already-expanded directory;
 - a stable environment and application coordinate; and
 - a truthful description of where the export came from.

@@ -2,7 +2,8 @@
 
 A stateful property-testing kernel in the Anvil workspace. It depends on
 `fast-check` and Zod; it has no dependency on AIR, the Anvil compiler, or an
-agent provider. Node.js 22 or later is required.
+agent provider. The built package requires Node.js 22.17.0 or later; building
+the full workspace, including its documentation site, requires Node.js 22.23.4.
 
 The caller supplies three things:
 

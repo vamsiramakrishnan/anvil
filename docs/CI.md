@@ -29,6 +29,18 @@ pnpm install --frozen-lockfile
 pnpm build
 ```
 
+The workspace and documentation build require Node 22.23.4 or later. Built
+CLI and compiler packages require Node 22.19.0; the independent fuzz package
+requires Node 22.17.0. The compiler uses `fs.glob`, whose Node 22.17 symlink
+failure is covered by the source-import regression test.
+
+The repository's required `Minimum runtime` jobs build each package and its
+dependencies using `.nvmrc`, then switch to the minimum in that package's
+`engines.node`. They import its built public entry point and run its existing
+test suite. The CLI job also compiles and inspects the payments fixture through
+the built executable. Changing the docs build requirement does not change
+these runtime contracts.
+
 Compile from the reviewed source and manifest:
 
 ```bash
