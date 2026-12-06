@@ -2453,6 +2453,26 @@
       "tests": [
         "packages/air/src/operation-digest.vectors.test.ts"
       ]
+    },
+    {
+      "id": "compiler/approval-digest-mismatch-demotes",
+      "file": "packages/compiler/src/approval-digest.ts",
+      "control": "reconcileApprovalDigests compares binding.digest against operationDigest(op) and demotes mismatched approved operations to review_required. Force the comparison true and mutated approved operations stay approved.",
+      "find": "      if (binding.digest === currentDigest) {",
+      "replace": "      if (true || binding.digest === currentDigest) {",
+      "tests": [
+        "packages/generators/src/approval-digest.test.ts"
+      ]
+    },
+    {
+      "id": "generators/reproject-reconciles-approval-digests",
+      "file": "packages/generators/src/bundle-reproject.ts",
+      "control": "stageReprojection reconciles operation approval digests against the prior bundle before regenerating artifacts. Skip reconciliation and an edited approved operation is reprojected without demotion.",
+      "find": "  reconcileApprovalDigests(reconciledAir, readPreviousAirFromFiles(existingFiles));",
+      "replace": "  /* mutant: approval-digest reconciliation omitted */",
+      "tests": [
+        "packages/generators/src/approval-digest.test.ts"
+      ]
     }
   ]
 }

@@ -25,8 +25,8 @@
     "Out of scope: certification check ids (`static/*`, `exec/*`), AIR predicate names",
     "(`anvil/*`), and MIME types. Those are contracts too, but different ones."
   ],
-  "total": 491,
-  "asserted": 351,
+  "total": 495,
+  "asserted": 355,
   "unasserted": 140,
   "codes": {
     "air/incompatible_version": {
@@ -78,6 +78,30 @@
       "asserted": false
     },
     "apigee/unknown_proxy": {
+      "packages": [
+        "compiler"
+      ],
+      "asserted": true
+    },
+    "approval/adopt_digest_drifted": {
+      "packages": [
+        "generators"
+      ],
+      "asserted": true
+    },
+    "approval/adopt_requires_approved": {
+      "packages": [
+        "generators"
+      ],
+      "asserted": true
+    },
+    "approval/digest_mismatch": {
+      "packages": [
+        "compiler"
+      ],
+      "asserted": true
+    },
+    "approval/legacy_missing_digest": {
       "packages": [
         "compiler"
       ],

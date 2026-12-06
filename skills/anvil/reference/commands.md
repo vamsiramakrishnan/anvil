@@ -992,9 +992,10 @@ Options:
 
 Approve operations so they are exposed by the generated artifacts.
 
-Only approved operations appear in the MCP server, CLI catalog, compiled runtime, and skill. Approve deliberately after inspecting risk. The AIR and every generated projection are staged, checked for exact bytes and surface agreement, then swapped into place together; the replaced generation is retained under .anvil/history (see `anvil rollback`) and the decision is appended to .anvil/approvals.jsonl with the reviewer, the states that moved, and the bundle hash before and after. Receipt-bound gateway imports refuse in-place approval and provide the exact manifest re-import command so import-to-approval lineage stays immutable.
+Only approved operations appear in the MCP server, CLI catalog, compiled runtime, and skill. Approve deliberately after inspecting risk. The AIR and every generated projection are staged, checked for exact bytes and surface agreement, then swapped into place together; the replaced generation is retained under .anvil/history (see `anvil rollback`) and the decision is appended to .anvil/approvals.jsonl with the reviewer, the states that moved, each approved operation's operation_digest, and the bundle hash before and after. Use `--adopt` to stamp operation_digest v1 onto already-approved legacy operations after review. Receipt-bound gateway imports refuse in-place approval and provide the exact manifest re-import command so import-to-approval lineage stays immutable.
 
 Options:
+- `--adopt` — stamp operation_digest v1 onto already-approved legacy operations after review (ADR-0032)
 - `--profile` — approve every exposed, unblocked operation of the bundle's exposure profile; requires --reviewer and records the profile digest
 - `--reviewer <id>` — who is approving, recorded verbatim in the approval record (absent records 'unrecorded')
 - `--note <note>` — review note persisted with the decision

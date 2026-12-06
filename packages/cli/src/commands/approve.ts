@@ -1,7 +1,9 @@
 import {
   type ApprovalRecord,
+  adoptApprovalsInBundle,
   approveOperationsInBundle,
   type HistoryEntry,
+  previewOperationAdoption,
   previewOperationApproval,
   profileApprovalCandidates,
   type ReprojectionDeps,
@@ -34,6 +36,8 @@ export interface ApproveOptions extends ReviewIdentity {
   dryRun?: boolean;
   /** Approve every pending operation of the bundle's exposure profile. */
   profile?: boolean;
+  /** Stamp operation_digest v1 onto already-approved legacy operations after review. */
+  adopt?: boolean;
 }
 
 /** `anvil approve` — approve and atomically re-project the complete bundle. */
@@ -43,10 +47,14 @@ export function registerApprove(parent: Command, ctx: CommandContext): void {
       .command("approve")
       .summary("Approve operations so they are exposed by the generated artifacts.")
       .description(
-        "Only approved operations appear in the MCP server, CLI catalog, compiled runtime, and skill. Approve deliberately after inspecting risk. The AIR and every generated projection are staged, checked for exact bytes and surface agreement, then swapped into place together; the replaced generation is retained under .anvil/history (see `anvil rollback`) and the decision is appended to .anvil/approvals.jsonl with the reviewer, the states that moved, and the bundle hash before and after. Receipt-bound gateway imports refuse in-place approval and provide the exact manifest re-import command so import-to-approval lineage stays immutable.",
+        "Only approved operations appear in the MCP server, CLI catalog, compiled runtime, and skill. Approve deliberately after inspecting risk. The AIR and every generated projection are staged, checked for exact bytes and surface agreement, then swapped into place together; the replaced generation is retained under .anvil/history (see `anvil rollback`) and the decision is appended to .anvil/approvals.jsonl with the reviewer, the states that moved, each approved operation's operation_digest, and the bundle hash before and after. Use `--adopt` to stamp operation_digest v1 onto already-approved legacy operations after review. Receipt-bound gateway imports refuse in-place approval and provide the exact manifest re-import command so import-to-approval lineage stays immutable.",
       )
       .argument("<path>", "generated bundle directory or air.yaml")
       .argument("[operation-ids...]", "operation ids to approve (or pass --profile)")
+      .option(
+        "--adopt",
+        "stamp operation_digest v1 onto already-approved legacy operations after review (ADR-0032)",
+      )
       .option(
         "--profile",
         "approve every exposed, unblocked operation of the bundle's exposure profile; requires --reviewer and records the profile digest",
@@ -78,6 +86,47 @@ export function runApprove(
   deps: ReprojectionDeps = {},
   opts: ApproveOptions = {},
 ): number {
+  if (opts.adopt === true && opts.profile === true) {
+    io.err("anvil: pass either --adopt or --profile, not both.");
+    return 1;
+  }
+  if (opts.adopt === true) {
+    if (ids.length === 0) {
+      io.err("anvil: --adopt requires one or more legacy-approved operation ids.");
+      return 1;
+    }
+    if (opts.dryRun === true) {
+      for (const line of renderApprovalPreview(previewOperationAdoption(path, ids))) io.out(line);
+      return 0;
+    }
+    const {
+      requested,
+      adopted,
+      alreadyStamped,
+      reprojection: result,
+    } = adoptApprovalsInBundle(path, ids, deps, { reviewer: opts.reviewer, note: opts.note });
+    io.out(
+      `Adopted operation_digest v1 for ${adopted.length} legacy-approved operation(s) (${requested.length} requested) and atomically regenerated ${result.generatedFileCount} bundle files in ${result.bundleDir}.`,
+    );
+    if (alreadyStamped.length > 0) {
+      io.out(
+        `  ${alreadyStamped.length} operation(s) already carried a matching operation_digest.`,
+      );
+    }
+    reportPreservedStaleArtifacts(
+      io,
+      result.existingFiles,
+      result.projectionsChanged,
+      result.bundleDir,
+    );
+    reportDecisionRecord(io, result.record, result.history);
+    if (result.retainedBackup) {
+      io.out(
+        `  The replaced bundle backup could not be removed; it remains at ${result.retainedBackup}.`,
+      );
+    }
+    return 0;
+  }
   if (opts.profile === true) {
     const resolved = profileApproval(path, ids, io, opts);
     if (resolved === undefined) return 1;

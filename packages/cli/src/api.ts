@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { AirDocument, Diagnostic } from "@anvil/air";
+import { type AirDocument, type Diagnostic, loadAirDocument } from "@anvil/air";
 import {
   type CompilerSource,
   compileSource,
@@ -178,11 +178,24 @@ export async function compileBundle(options: CompileBundleOptions): Promise<Comp
     }
   }
 
+  let previousAir: AirDocument | undefined;
+  if (options.out) {
+    const existingAirJson = join(options.out, "air.json");
+    if (existsSync(existingAirJson)) {
+      try {
+        previousAir = loadAirDocument(JSON.parse(readFileSync(existingAirJson, "utf8")));
+      } catch {
+        // An unreadable prior air.json is ignored so fresh compiles can recover.
+      }
+    }
+  }
+
   const air = await compileSource(resolved.source, {
     manifest: manifestText,
     serviceId: options.serviceId,
     humanApproval: options.humanApproval,
     ...(profile ? { profile } : {}),
+    ...(previousAir ? { previousAir } : {}),
   });
   // A bundle with error diagnostics is still written — exactly as the command
   // always has — so the operator can inspect what compiled; `diagnostics`

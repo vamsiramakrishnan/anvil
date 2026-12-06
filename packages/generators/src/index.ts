@@ -5,6 +5,7 @@
  * skill + CLI to agents over MCP resources.
  */
 
+export * from "./approval-adopt.js";
 export * from "./approval-preview.js";
 export * from "./approval-record.js";
 export * from "./bundle.js";

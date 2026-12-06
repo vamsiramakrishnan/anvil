@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { operationDigest } from "@anvil/air";
 import { compile, ManifestParseError } from "@anvil/compiler";
 import { afterEach, describe, expect, it } from "vitest";
 import { previewCapabilityDecision, previewOperationApproval } from "./approval-preview.js";
@@ -97,6 +98,7 @@ describe("the approval record", () => {
     if (!first || !second) throw new Error("fixture has fewer than two pending operations");
     const before = bundleHash(readBundleDir(dir));
 
+    const firstOp = airOf(dir).operations.find((candidate) => candidate.id === first);
     const result = approveOperationsInBundle(
       dir,
       [first],
@@ -109,7 +111,15 @@ describe("the approval record", () => {
       recordedAt: "2026-09-20T10:00:00.000Z",
       reviewer: "ana@example.test",
       action: "approve_operations",
-      subjects: [{ kind: "operation", id: first, from: "review_required", to: "approved" }],
+      subjects: [
+        {
+          kind: "operation",
+          id: first,
+          from: "review_required",
+          to: "approved",
+          operationDigest: firstOp ? operationDigest(firstOp) : "",
+        },
+      ],
       bundleHash: { before, after },
       note: "read-only lookup",
     });
@@ -250,7 +260,13 @@ describe("the pre-approval preview", () => {
 
     const preview = previewOperationApproval(dir, [id as string]);
     expect(preview.subjects).toEqual([
-      { kind: "operation", id, from: "review_required", to: "approved" },
+      {
+        kind: "operation",
+        id,
+        from: "review_required",
+        to: "approved",
+        operationDigest: op ? operationDigest(op) : "",
+      },
     ]);
     expect(preview.mcpTools.added).toEqual([op?.mcp.toolName]);
     expect(preview.mcpTools.removed).toEqual([]);
