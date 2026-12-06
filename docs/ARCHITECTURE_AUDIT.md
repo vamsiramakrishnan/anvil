@@ -120,6 +120,7 @@ skipped.
 | `ctx.env ?? "dev"` fallback | **Replace** — unknown/undefined env now resolves to **production** (fail closed). |
 | `buildMcpServer(air: AirDocument)` binds full AIR | **Simplify** — serves a compiled `RuntimeManifest`; raw AIR off the hot path. |
 | `noopObserver` silently drops records | **Keep + documented** | opt-in observer is a deliberate seam; noted as a residual risk. |
+| `InMemoryObserver` unbounded growth and silent default (2026-12-06) | **Fixed** | Added after the original audit: `InMemoryObserver` previously grew an unbounded `records` array and was selected by default when `ANVIL_OTEL_EXPORTER` was unset or `none`. It is now a bounded ring buffer with a `dropped` counter exposed on `/metrics` and `MetricsObserver`, and non-`dev` boots refuse the memory exporter when the bundle exposes any approved mutating operation (`runtime/memory_exporter_refused`). |
 
 ## 6. GCP deployment
 
@@ -262,3 +263,4 @@ path grows an edge into compiler/generators/harness.
    second parser (GraphQL/gRPC) lands, the seam is unproven.
 5. **Observer is opt-in.** A deployment that forgets to wire an observer drops
    execution records silently in any environment.
+   - **Status update (2026-12-06):** Separate from `noopObserver`, `resolveObserver` previously defaulted to an unbounded `InMemoryObserver` when `ANVIL_OTEL_EXPORTER` was unset or `none`, accumulating every `ExecutionRecord` in memory without limit. `InMemoryObserver` is now a bounded ring buffer that tracks evictions in `dropped` (exposed on `/metrics` and `MetricsObserver` as `anvil_execution_records_dropped_total`), and serving boots now refuse the memory exporter whenever normalized `config.env` is not `dev` and the bundle has an approved mutating operation (`runtime/memory_exporter_refused`). Evidence: hermetic (`packages/runtime/src/observability.test.ts`, `packages/runtime/src/boot.test.ts`, `packages/harness/src/observer-memory.test.ts`). Not done: live cloud exporter load test.

@@ -50,6 +50,7 @@ describe("one runtime, no template", () => {
     // generated mcp/server.js and `anvil serve mcp` use — and a failure there
     // is a boot failure, never a server that serves without them.
     expect(source).toContain("const boot = await bootRuntime(config, {");
+    expect(source).toContain("operations: air.operations,");
     expect(source).toContain("const deps = boot.contextDeps;");
     expect(source).not.toContain("resolveLedger(");
     expect(source).not.toContain("resolveCredentials(");
@@ -62,9 +63,11 @@ describe("one runtime, no template", () => {
     // What booted is observable: /healthz names the exporter and every extension.
     expect(source).toContain("extensions: boot.extensions.loaded,");
     expect(source).toContain("exporter: boot.exporter,");
-    // A scraper gets OpenMetrics; the JSON count every probe reads stays.
+    // A scraper gets OpenMetrics; the JSON count every probe reads also surfaces drops.
     expect(source).toContain("OPENMETRICS_CONTENT_TYPE");
-    expect(source).toContain("return json(res, 200, { records: observer.count });");
+    expect(source).toContain(
+      "return json(res, 200, { records: observer.count, dropped: observer.dropped });",
+    );
     // The last batch of records leaves before the process does.
     ordered("await serverClosed;", "await boot.flush();");
   });

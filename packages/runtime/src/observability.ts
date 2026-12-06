@@ -3,6 +3,10 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { ErrorCode } from "@anvil/air";
 import { appendDurable } from "@anvil/air/fs";
+import type { RuntimeEnv } from "./config.js";
+import { assertMemoryExporterAllowed, InMemoryObserver } from "./observer-memory.js";
+
+export * from "./observer-memory.js";
 
 /**
  * The execution record (spec §15). Every call emits one. It is OpenTelemetry-
@@ -40,18 +44,6 @@ export interface ExecutionRecord {
 /** Sink for execution records. Wire this to OTel/Cloud Trace in production. */
 export interface Observer {
   onRecord(record: ExecutionRecord): void;
-}
-
-/** Collects records in memory — used by tests and `/metrics`. */
-export class InMemoryObserver implements Observer {
-  readonly records: ExecutionRecord[] = [];
-  onRecord(record: ExecutionRecord): void {
-    this.records.push(record);
-  }
-  /** Same property the spool exposes, so /metrics reads one shape. */
-  get count(): number {
-    return this.records.length;
-  }
 }
 
 export const noopObserver: Observer = { onRecord() {} };
@@ -104,9 +96,11 @@ export class JsonlRecordSpool implements Observer {
  * sink must never take down the serving path. `count` reads the first sink's
  * count when it has one, so `/metrics` keeps one shape.
  */
-export function composeObservers(sinks: readonly Observer[]): Observer & { count: number } {
+export function composeObservers(
+  sinks: readonly Observer[],
+): Observer & { count: number; dropped: number } {
   const live = new Set(sinks);
-  const primary = sinks[0] as (Observer & { count?: number }) | undefined;
+  const primary = sinks[0] as (Observer & { count?: number; dropped?: number }) | undefined;
   return {
     onRecord(record) {
       for (const sink of live) {
@@ -119,6 +113,9 @@ export function composeObservers(sinks: readonly Observer[]): Observer & { count
     },
     get count(): number {
       return typeof primary?.count === "number" ? primary.count : 0;
+    },
+    get dropped(): number {
+      return typeof primary?.dropped === "number" ? primary.dropped : 0;
     },
   };
 }
@@ -150,7 +147,17 @@ export class MetricsObserver implements Observer {
   private readonly series = new Map<string, MetricSeries>();
   private readonly ledger = new Map<string, number>();
   private readonly policyDenied = new Map<string, number>();
+  private readonly droppedSource?: () => number;
   count = 0;
+
+  constructor(options?: { dropped?: () => number }) {
+    this.droppedSource = options?.dropped;
+  }
+
+  /** Number of execution records dropped by the paired bounded or failing observer. */
+  get dropped(): number {
+    return this.droppedSource?.() ?? 0;
+  }
 
   onRecord(record: ExecutionRecord): void {
     this.count++;
@@ -201,6 +208,9 @@ export class MetricsObserver implements Observer {
       "# TYPE anvil_execution_records counter",
       "# HELP anvil_execution_records Execution records emitted by the safety runtime.",
       `anvil_execution_records_total ${this.count}`,
+      "# TYPE anvil_execution_records_dropped counter",
+      "# HELP anvil_execution_records_dropped Execution records dropped by a bounded or failing observer.",
+      `anvil_execution_records_dropped_total ${this.dropped}`,
       "# TYPE anvil_operation_calls counter",
       "# HELP anvil_operation_calls Calls per operation, outcome, and error code.",
     );
@@ -676,6 +686,12 @@ export interface ResolveObserverOptions {
   exporter?: string;
   /** `ANVIL_RECORDS_DIR`: spool every record to JSONL beside whatever exporter is chosen. */
   recordsDir?: string;
+  /** Normalized runtime environment (`config.env`), used to refuse `memory` outside `dev`. */
+  runtimeEnv?: RuntimeEnv | string;
+  /** Whether the served bundle exposes at least one approved mutating operation. */
+  hasExecutableMutation?: boolean;
+  /** Optional ring capacity override for `InMemoryObserver`. */
+  memoryMaxRecords?: number;
   serviceName: string;
   serviceVersion?: string;
   env?: NodeJS.ProcessEnv;
@@ -689,7 +705,7 @@ export interface ResolvedObserver {
   /** Which exporter was selected. */
   exporter: OtelExporter;
   /** The sink every record goes to (exporter + spool + metrics, fanned out). */
-  observer: Observer & { count: number };
+  observer: Observer & { count: number; dropped: number };
   /** The per-operation counters `/metrics` renders. */
   metrics: MetricsObserver;
   /** The exporter itself, when it batches — awaited on shutdown. */
@@ -715,7 +731,6 @@ export function resolveObserver(options: ResolveObserverOptions): ResolvedObserv
       `ANVIL_OTEL_EXPORTER="${raw}" is not one of ${OTEL_EXPORTERS.join("|")}. Refusing to serve with an exporter that does not exist.`,
     );
   }
-  const metrics = new MetricsObserver();
   const sinks: Observer[] = [];
   let flush: () => Promise<void> = () => Promise.resolve();
   const projectId =
@@ -724,7 +739,10 @@ export function resolveObserver(options: ResolveObserverOptions): ResolvedObserv
     env.ANVIL_SECRET_PROJECT?.trim();
   switch (exporter as OtelExporter) {
     case "memory":
-      sinks.push(new InMemoryObserver());
+      if (options.runtimeEnv !== undefined) {
+        assertMemoryExporterAllowed(options.runtimeEnv, options.hasExecutableMutation === true);
+      }
+      sinks.push(new InMemoryObserver(options.memoryMaxRecords));
       break;
     case "stdout":
       sinks.push(
@@ -764,6 +782,10 @@ export function resolveObserver(options: ResolveObserverOptions): ResolvedObserv
       break;
     }
   }
+  const primarySink = sinks[0] as (Observer & { dropped?: number }) | undefined;
+  const metrics = new MetricsObserver({
+    dropped: () => (typeof primarySink?.dropped === "number" ? primarySink.dropped : 0),
+  });
   if (options.recordsDir) sinks.push(new JsonlRecordSpool(options.recordsDir));
   sinks.push(metrics);
   return { exporter: exporter as OtelExporter, observer: composeObservers(sinks), metrics, flush };

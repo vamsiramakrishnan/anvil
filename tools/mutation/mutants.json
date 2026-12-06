@@ -2391,6 +2391,28 @@
         "packages/air/src/fs.test.ts",
         "packages/generators/src/approval-record.durable.test.ts"
       ]
+    },
+    {
+      "id": "runtime/in-memory-observer-bounds-ring",
+      "file": "packages/runtime/src/observer-memory.ts",
+      "control": "InMemoryObserver bounds retained records to capacity and counts evictions in dropped. Skip eviction and records grow without bound while dropped stays zero.",
+      "find": "    if (this.size < this.capacity) {",
+      "replace": "    if (this.size < Number.POSITIVE_INFINITY) {",
+      "tests": [
+        "packages/runtime/src/observability.test.ts",
+        "packages/runtime/src/boot.test.ts"
+      ]
+    },
+    {
+      "id": "runtime/memory-exporter-refused-non-dev",
+      "file": "packages/runtime/src/observer-memory.ts",
+      "control": "assertMemoryExporterAllowed refuses the in-memory exporter outside dev whenever the bundle exposes an approved mutation. Bypass the guard and production servers silently boot with a bounded memory ring instead of a real exporter.",
+      "find": "  if (normalized !== \"dev\" && hasMutation) {",
+      "replace": "  if (false && normalized !== \"dev\" && hasMutation) {",
+      "tests": [
+        "packages/runtime/src/observability.test.ts",
+        "packages/runtime/src/boot.test.ts"
+      ]
     }
   ]
 }

@@ -122,6 +122,7 @@ const catalog = readArtifactJson("operations.manifest.json");
 const boot = await bootRuntime(config, {
   serviceId: air.service.id,
   serviceVersion: air.service.version,
+  operations: air.operations,
 });
 const deps = boot.contextDeps;
 const observer = boot.observer;
@@ -560,7 +561,7 @@ const server = createGuardedServer(async (req, res) => {
       res.writeHead(200, { "content-type": OPENMETRICS_CONTENT_TYPE });
       return res.end(boot.metrics.render());
     }
-    return json(res, 200, { records: observer.count });
+    return json(res, 200, { records: observer.count, dropped: observer.dropped });
   }
   if (url.pathname === "/openapi") {
     if (!(await authorized(req, res)).ok) return;

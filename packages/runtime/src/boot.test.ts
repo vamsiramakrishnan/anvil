@@ -93,3 +93,75 @@ describe("bootRuntime — limits and principal", () => {
     expect(b.principalFor(inbound({ sub: "nobody" }))).toBeUndefined();
   });
 });
+
+describe("bootRuntime — bounded memory observer and non-dev refusal", () => {
+  const approvedMutation = { state: "approved", effect: { kind: "mutation" } };
+  const approvedRead = { state: "approved", effect: { kind: "read" } };
+  const unapprovedMutation = { state: "review_required", effect: { kind: "mutation" } };
+
+  async function bootWith(
+    env: NodeJS.ProcessEnv,
+    operations: ReadonlyArray<{ state: string; effect: { kind: string; class?: string } }>,
+    memoryMaxRecords?: number,
+  ) {
+    const config = loadRuntimeConfig(env, () => {});
+    return bootRuntime(config, {
+      env,
+      serviceId: "payments",
+      operations,
+      memoryMaxRecords,
+      transport: new MockTransport(() => ({ status: 200, headers: {}, body: "{}" })),
+      credentials: { resolve: async () => null },
+      ledger: new InMemoryLedger(),
+      log: () => {},
+      recordWrite: () => {},
+    });
+  }
+
+  it("refuses to boot with memory exporter when ANVIL_ENV is unset or prod and bundle has an executable mutation", async () => {
+    for (const env of [
+      {},
+      { ANVIL_ENV: "prod" },
+      { ANVIL_ENV: "staging" },
+    ] as NodeJS.ProcessEnv[]) {
+      await expect(bootWith(env, [approvedMutation])).rejects.toMatchObject({
+        code: "runtime/memory_exporter_refused",
+      });
+    }
+  });
+
+  it("allows dev, read-only bundles, and real exporters in prod, and exposes dropped count", async () => {
+    const devBoot = await bootWith({ ANVIL_ENV: "dev" }, [approvedMutation], 2);
+    expect(devBoot.exporter).toBe("memory");
+    for (let i = 0; i < 4; i++) {
+      devBoot.observer.onRecord({
+        traceId: `t-${i}`,
+        operationId: "payments.refunds.create",
+        effect: "mutation",
+        outcome: "success",
+        latencyMs: 5,
+        retryCount: 0,
+        idempotencyKeyPresent: true,
+        principalId: "anonymous",
+        requestBytes: 10,
+        responseBytes: 20,
+        policyDecisions: [],
+        confirmationRequired: false,
+        confirmed: false,
+      });
+    }
+    expect(devBoot.observer.count).toBe(4);
+    expect(devBoot.observer.dropped).toBe(2);
+    expect(devBoot.metrics.render()).toContain("anvil_execution_records_dropped_total 2");
+
+    // Unset ANVIL_ENV (prod) starts cleanly when there is no approved mutating operation.
+    const readOnlyBoot = await bootWith({}, [approvedRead, unapprovedMutation]);
+    expect(readOnlyBoot.exporter).toBe("memory");
+
+    // Explicit non-memory exporter starts in prod even with approved mutations.
+    const prodStdout = await bootWith({ ANVIL_ENV: "prod", ANVIL_OTEL_EXPORTER: "stdout" }, [
+      approvedMutation,
+    ]);
+    expect(prodStdout.exporter).toBe("stdout");
+  });
+});
