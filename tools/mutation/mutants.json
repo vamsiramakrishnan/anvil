@@ -2443,6 +2443,16 @@
       "tests": [
         "packages/cli/src/prose-lint.test.ts"
       ]
+    },
+    {
+      "id": "air/operation-digest-includes-all-fields",
+      "file": "packages/air/src/operation-digest.ts",
+      "control": "operationDigestPayload hashes every safety-relevant field of Operation including confirmation. Drop confirmation from the payload and weakening a confirmation gate leaves operation_digest unchanged.",
+      "find": "    confirmation: op.confirmation,",
+      "replace": "    // mutant: confirmation omitted",
+      "tests": [
+        "packages/air/src/operation-digest.vectors.test.ts"
+      ]
     }
   ]
 }

@@ -330,3 +330,20 @@ export function isDirectlyCallable(op: { archetype?: InteractionArchetype | unde
 /** Diagnostic severity emitted by the validator. */
 export const DiagnosticLevel = z.enum(["error", "warning", "info"]);
 export type DiagnosticLevel = z.infer<typeof DiagnosticLevel>;
+
+/**
+ * SQL dialects accepted on query templates and query policies. Warehouse
+ * dialects (bigquery, snowflake, redshift, databricks) are parsed by the
+ * authoring-time analyzer against their real grammar. At runtime each
+ * collapses to a lexical family (see `@anvil/grammar`'s `lexicalFamily`); the
+ * deployed tokenizer never carries warehouse-specific rules.
+ */
+export const SQL_DIALECTS = [
+  "ansi",
+  "postgres",
+  "mysql",
+  "bigquery",
+  "snowflake",
+  "redshift",
+  "databricks",
+] as const;

@@ -30,6 +30,7 @@ export * from "./jsonschema.js";
 export * from "./ladder.js";
 export * from "./mcp.js";
 export * from "./naming.js";
+export * from "./operation-digest.js";
 export * from "./output-schema.js";
 export * from "./pagination.js";
 export * from "./param-style.js";

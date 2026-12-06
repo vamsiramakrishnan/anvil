@@ -44,8 +44,8 @@ Before hashing, the operation is normalized through the `Operation` Zod schema (
 | Logical field | Property path on `Operation` | What it covers |
 | --- | --- | --- |
 | Effect | `effect` | `kind`, `action`, `resource`, `risk`, `reversible`, and ADR-0030 effect contract (`class`, `inverse`, `compensate`, `lookup`, `draft`). |
-| Idempotency | `idempotency` | `mode`, `mechanism`, `keyParam`, `header`, `scope`, `keySchema`. |
-| Retry policy | `retries` | `mode`, `maxAttempts`, `backoff`, `retryOn`, `respectRetryAfter`. |
+| Idempotency | `idempotency` | `mode`, `mechanism`, `key`, `keyDerivation`. |
+| Retry policy | `retries` | `mode`, `basis`, `maxAttempts`, `backoff`, `baseDelayMs`, `maxDelayMs`, `retryOn`. |
 | Confirmation | `confirmation` | `required`, `reason`, `risk`, `humanApproval`. |
 | Auth | `auth` | `type`, `scopes`, `principal`, `secretSource`, `credentialProfile`, `location`, `paramName`, `scheme`, `provider`, `tls`. |
 | Input schema | `input` | `params`, `body`, `schema` (including parameter and body field schemas and descriptions). |
