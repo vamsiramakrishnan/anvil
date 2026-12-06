@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "contract": "descriptor_digest/v1",
+  "deviations": [
+    {
+      "id": "anvil/hash-canonical-different-purpose",
+      "implementation": "anvil:@anvil/air:hashCanonical",
+      "source": "packages/air/src/hash.ts",
+      "status": "permanent-different-purpose",
+      "summary": "hashCanonical hashes AIR contracts and operation_digest v1 using JavaScript array-index-first key ordering; descriptor_digest v1 does not replace it.",
+      "reason": "Stored AIR contractHash, bundleHash, and operation_digest v1 records depend on hashCanonical sorting canonical array-index keys (0..2^32-2) numerically before non-index keys. Cross-language upstream MCP descriptor pinning uses descriptor_digest v1 (RFC 8785 JCS) instead.",
+      "witnessInputJson": "{\"10\":\"ten\",\"2\":\"two\",\"1\":\"one\",\"007\":\"zero\",\"a\":\"alpha\"}",
+      "jcsCanonical": "{\"007\":\"zero\",\"1\":\"one\",\"10\":\"ten\",\"2\":\"two\",\"a\":\"alpha\"}",
+      "jcsSha256": "b0bd02ad732a75a964aa544d7cf1401ac3b0c5b5c3bc132fd97e991ab8aea2aa",
+      "implementationSha256": "a9c7baea2ef6f926f9445391ad87714a603b11290d9c87e78efbbe60d7efcbc4",
+      "assertBothDirections": true
+    }
+  ]
+}

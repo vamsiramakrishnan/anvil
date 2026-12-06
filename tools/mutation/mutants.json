@@ -2473,6 +2473,26 @@
       "tests": [
         "packages/generators/src/approval-digest.test.ts"
       ]
+    },
+    {
+      "id": "air/jcs-utf16-key-order",
+      "file": "packages/air/src/jcs.ts",
+      "control": "canonicalizeJcs sorts object keys strictly by UTF-16 code unit order per RFC 8785 Section 3.2.3. Skip sorting and integer-like keys follow JavaScript index-first order while U+1F600 and U+FB33 lose canonical order.",
+      "find": "    const keys = Object.keys(record).sort(compareJcsKeys);",
+      "replace": "    const keys = Object.keys(record);",
+      "tests": [
+        "packages/air/src/descriptor-digest.vectors.test.ts"
+      ]
+    },
+    {
+      "id": "air/descriptor-digest-omits-absent-fields",
+      "file": "packages/air/src/descriptor-digest.ts",
+      "control": "projectToolDescriptor omits absent optional fields instead of emitting null. Emit null for absent title and descriptor_digest v1 diverges from the contract vectors.",
+      "find": "  if (descriptor.title !== undefined) projected.title = descriptor.title;",
+      "replace": "  projected.title = descriptor.title ?? null;",
+      "tests": [
+        "packages/air/src/descriptor-digest.vectors.test.ts"
+      ]
     }
   ]
 }

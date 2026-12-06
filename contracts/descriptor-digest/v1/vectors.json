@@ -1,0 +1,306 @@
+{
+  "schemaVersion": 1,
+  "contract": "descriptor_digest/v1",
+  "jcsVectors": [
+    {
+      "id": "rfc8785_sec3_2_3_combined",
+      "origin": "rfc8785-handwritten",
+      "reference": "RFC 8785 Section 3.2.2 and Section 3.2.3",
+      "description": "Combined RFC 8785 sample covering key sorting, IEEE 754 number formatting, lowercase unicode escapes, and unescaped slash.",
+      "inputJson": "{\"numbers\":[333333333.33333329,1E30,4.50,2e-3,0.000000000000000000000000001],\"string\":\"\\u20ac$\\u000F\\nA'B\\\"\\\\\\\\\\\"/\",\"literals\":[null,true,false]}",
+      "canonical": "{\"literals\":[null,true,false],\"numbers\":[333333333.3333333,1e+30,4.5,0.002,1e-27],\"string\":\"€$\\u000f\\nA'B\\\"\\\\\\\\\\\"/\"}",
+      "sha256": "2d5e01a318d0f0879ab568c4be289c8b1f64ef8921a53c6277d5e069978baacb"
+    },
+    {
+      "id": "rfc8785_sec3_2_3_utf16_sorting",
+      "origin": "rfc8785-handwritten",
+      "reference": "RFC 8785 Section 3.2.3",
+      "description": "RFC 8785 property sorting example: UTF-16 code unit order places astral U+1F600 (0xD83D 0xDE00) before BMP U+FB33 (0xFB33).",
+      "inputJson": "{\"\\u20ac\":\"Euro Sign\",\"\\r\":\"Carriage Return\",\"\\ufb33\":\"Hebrew Letter Dalet With Dagesh\",\"1\":\"One\",\"\\u0080\":\"Control\",\"\\ud83d\\ude00\":\"Emoji: Grinning Face\",\"\\u00f6\":\"Latin Small Letter O With Diaeresis\"}",
+      "canonical": "{\"\\r\":\"Carriage Return\",\"1\":\"One\",\"\":\"Control\",\"ö\":\"Latin Small Letter O With Diaeresis\",\"€\":\"Euro Sign\",\"😀\":\"Emoji: Grinning Face\",\"דּ\":\"Hebrew Letter Dalet With Dagesh\"}",
+      "sha256": "5e321556d22018a9656991a9e94f77ec175fa193e52a2429d312f8419ec8b08c"
+    },
+    {
+      "id": "rfc8785_sec3_2_2_2_string_escapes",
+      "origin": "rfc8785-handwritten",
+      "reference": "RFC 8785 Section 3.2.2.2",
+      "description": "Control characters 0x00..0x1F use short escapes or lowercase \\u00xx; solidus / is not escaped.",
+      "inputJson": "\"\\u0000\\u0001\\b\\t\\n\\u000B\\f\\r\\u001F\\\"\\\\/\"",
+      "canonical": "\"\\u0000\\u0001\\b\\t\\n\\u000b\\f\\r\\u001f\\\"\\\\/\"",
+      "sha256": "402b85b19da47d5481ed03f62a5640111b81a3b38dd9548748252099def52b6f"
+    },
+    {
+      "id": "rfc8785_appendix_b_zero",
+      "origin": "rfc8785-handwritten",
+      "reference": "RFC 8785 Appendix B",
+      "description": "IEEE 754 positive zero 0.0 (0x0000000000000000) serializes as 0.",
+      "inputJson": "0.0",
+      "canonical": "0",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+    },
+    {
+      "id": "rfc8785_appendix_b_negative_zero",
+      "origin": "rfc8785-handwritten",
+      "reference": "RFC 8785 Appendix B",
+      "description": "IEEE 754 negative zero -0.0 (0x8000000000000000) serializes as 0.",
+      "inputJson": "-0.0",
+      "canonical": "0",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+    },
+    {
+      "id": "rfc8785_appendix_b_min_subnormal",
+      "origin": "rfc8785-handwritten",
+      "reference": "RFC 8785 Appendix B",
+      "description": "Smallest positive IEEE 754 binary64 subnormal (0x0000000000000001).",
+      "inputJson": "5e-324",
+      "canonical": "5e-324",
+      "sha256": "c46e7ca1be4c8734f373a56530787288fa2058d73d07855e9247e949f811a42a"
+    },
+    {
+      "id": "rfc8785_appendix_b_max_subnormal",
+      "origin": "rfc8785-handwritten",
+      "reference": "RFC 8785 Appendix B",
+      "description": "Largest IEEE 754 binary64 subnormal (0x000fffffffffffff).",
+      "inputJson": "2.225073858507201e-308",
+      "canonical": "2.225073858507201e-308",
+      "sha256": "e702bc3dff32cd2ddd22840752621268554b94aecfdb6f6234a0138bb59447d4"
+    },
+    {
+      "id": "rfc8785_appendix_b_min_normal",
+      "origin": "rfc8785-handwritten",
+      "reference": "RFC 8785 Appendix B",
+      "description": "Smallest positive IEEE 754 binary64 normal (0x0010000000000000).",
+      "inputJson": "2.2250738585072014e-308",
+      "canonical": "2.2250738585072014e-308",
+      "sha256": "8d51a73768cb59d15302f6b0a4c7147a04b0cce9df743b5bf50e31ab87b2d807"
+    },
+    {
+      "id": "rfc8785_appendix_b_one_e_neg7",
+      "origin": "rfc8785-handwritten",
+      "reference": "RFC 8785 Appendix B",
+      "description": "1e-7 uses scientific notation.",
+      "inputJson": "0.0000001",
+      "canonical": "1e-7",
+      "sha256": "5b33e02f2c5103a05d32f6ba9cb058294452bfbf393967f68bb30c1bdcbbab22"
+    },
+    {
+      "id": "rfc8785_appendix_b_exp_neg7_threshold",
+      "origin": "rfc8785-handwritten",
+      "reference": "RFC 8785 Appendix B",
+      "description": "Predecessor of 1e-6 switches to scientific notation (0x3eb0c6f7a0b5ed8c).",
+      "inputJson": "0.0000009999999999999997",
+      "canonical": "9.999999999999997e-7",
+      "sha256": "2ace34b29d30d300aeacd4f2bb83367fa186f11a3f02ed461f35f00fd741a242"
+    },
+    {
+      "id": "rfc8785_appendix_b_fixed_neg6_threshold",
+      "origin": "rfc8785-handwritten",
+      "reference": "RFC 8785 Appendix B",
+      "description": "At 1e-6 threshold uses fixed-point notation (0x3eb0c6f7a0b5ed8d).",
+      "inputJson": "0.000001",
+      "canonical": "0.000001",
+      "sha256": "159fb29a827ad04b260aa6c8ab6d8637f8f2b38af5c4f3cb49d6a21205e040f8"
+    },
+    {
+      "id": "rfc8785_appendix_b_integer_float",
+      "origin": "rfc8785-handwritten",
+      "reference": "RFC 8785 Appendix B",
+      "description": "Integer-valued float 56.0 serializes without fractional part.",
+      "inputJson": "56.0",
+      "canonical": "56",
+      "sha256": "7688b6ef52555962d008fff894223582c484517cea7da49ee67800adc7fc8866"
+    },
+    {
+      "id": "rfc8785_appendix_b_max_safe_int",
+      "origin": "rfc8785-handwritten",
+      "reference": "RFC 8785 Appendix B",
+      "description": "2^53 - 1 exact integer boundary.",
+      "inputJson": "9007199254740991",
+      "canonical": "9007199254740991",
+      "sha256": "f40b423c2dd95ff2b2f027e22208f438cf7242862e5e746860e697308c9add26"
+    },
+    {
+      "id": "rfc8785_appendix_b_fixed_pos20_threshold",
+      "origin": "rfc8785-handwritten",
+      "reference": "RFC 8785 Appendix B",
+      "description": "1e20 stays in fixed-point notation (0x4415af1d78b58c40).",
+      "inputJson": "100000000000000000000",
+      "canonical": "100000000000000000000",
+      "sha256": "c344e9487bfbd5c4e03c9fb90d62a5dde5e00b54d55c46e9f4a803aea162b80c"
+    },
+    {
+      "id": "rfc8785_appendix_b_exp_pos21_threshold",
+      "origin": "rfc8785-handwritten",
+      "reference": "RFC 8785 Appendix B",
+      "description": "1e21 switches to scientific notation with explicit + sign (0x444b1ae4d6e2ef50).",
+      "inputJson": "1000000000000000000000",
+      "canonical": "1e+21",
+      "sha256": "241c4643fa70b1dcde1205b71be4e3bebb17e9f880c8e1a33d0ead6c27271d3c"
+    },
+    {
+      "id": "rfc8785_appendix_b_one_e23",
+      "origin": "rfc8785-handwritten",
+      "reference": "RFC 8785 Appendix B",
+      "description": "1e+23 shortest decimal representation boundary (0x44b52d02c7e14af6).",
+      "inputJson": "1e23",
+      "canonical": "1e+23",
+      "sha256": "0b1af6b73e932475817f8eb620deecf21ad7570df3400a23db5c79a9001597f7"
+    },
+    {
+      "id": "rfc8785_appendix_b_max_finite",
+      "origin": "rfc8785-handwritten",
+      "reference": "RFC 8785 Appendix B",
+      "description": "Largest finite positive IEEE 754 binary64 (0x7fefffffffffffff).",
+      "inputJson": "1.7976931348623157e+308",
+      "canonical": "1.7976931348623157e+308",
+      "sha256": "c2784e1abd6317452708f3fbf9641c16b959561bc621a1d408c23a20aa2cb585"
+    },
+    {
+      "id": "rfc8785_appendix_b_neg_max_finite",
+      "origin": "rfc8785-handwritten",
+      "reference": "RFC 8785 Appendix B",
+      "description": "Largest magnitude negative IEEE 754 binary64 (0xffefffffffffffff).",
+      "inputJson": "-1.7976931348623157e+308",
+      "canonical": "-1.7976931348623157e+308",
+      "sha256": "f0347276b171ff0c36491c912285a2833de7313d1a103a4b1be0274bfe7c021f"
+    },
+    {
+      "id": "generated_integer_like_keys",
+      "origin": "generated",
+      "description": "Integer-like object keys sort strictly by UTF-16 code units (007, 1, 10, 2, a), never JavaScript array-index order.",
+      "inputJson": "{\"10\":\"ten\",\"2\":\"two\",\"1\":\"one\",\"007\":\"zero\",\"a\":\"alpha\"}",
+      "canonical": "{\"007\":\"zero\",\"1\":\"one\",\"10\":\"ten\",\"2\":\"two\",\"a\":\"alpha\"}",
+      "sha256": "b0bd02ad732a75a964aa544d7cf1401ac3b0c5b5c3bc132fd97e991ab8aea2aa"
+    },
+    {
+      "id": "generated_float_one_point_zero_vs_one",
+      "origin": "generated",
+      "description": "Float 1.0, integer 1, 0.0, and -0.0 serialize identically across languages.",
+      "inputJson": "{\"floatOne\":1.0,\"intOne\":1,\"negZero\":-0.0,\"zero\":0.0}",
+      "canonical": "{\"floatOne\":1,\"intOne\":1,\"negZero\":0,\"zero\":0}",
+      "sha256": "deffe069519869c0d138f65552397f7260b5c9642f4267dd3bc713f60e788920"
+    },
+    {
+      "id": "generated_astral_and_combining",
+      "origin": "generated",
+      "description": "Astral plane code points (U+1F600, U+10437) and combining sequences (e + U+0301) are emitted literally in UTF-8.",
+      "inputJson": "{\"combining\":\"e\\u0301\",\"astral\":\"\\ud83d\\ude00\\ud801\\udc37\"}",
+      "canonical": "{\"astral\":\"😀𐐷\",\"combining\":\"é\"}",
+      "sha256": "284f2558d66b4abc68b230071f5ba091a949bbc7af60968648831ec1f04a2151"
+    },
+    {
+      "id": "generated_nfc_string",
+      "origin": "generated",
+      "description": "NFC precomposed string caf\\u00e9 (must differ from NFD).",
+      "inputJson": "{\"text\":\"caf\\u00e9\"}",
+      "canonical": "{\"text\":\"café\"}",
+      "sha256": "fddf2a5f8e88ebba1f1d753f3f1007780a7cf5af7e7ec350f8fb8af70fdc53d6"
+    },
+    {
+      "id": "generated_nfd_string",
+      "origin": "generated",
+      "description": "NFD decomposed string cafe\\u0301 (must differ from NFC; JCS never normalizes Unicode).",
+      "inputJson": "{\"text\":\"cafe\\u0301\"}",
+      "canonical": "{\"text\":\"café\"}",
+      "sha256": "747fa934aa290c52fbc6bfd5a6b1e87253d651728f7a68c7ddb79f1ec750358d"
+    },
+    {
+      "id": "generated_nested_arrays",
+      "origin": "generated",
+      "description": "Array element order is preserved while nested object keys inside arrays sort recursively.",
+      "inputJson": "{\"empty\":{},\"matrix\":[[3,1,2],{\"z\":1,\"2\":\"two\",\"10\":\"ten\"},[]]}",
+      "canonical": "{\"empty\":{},\"matrix\":[[3,1,2],{\"10\":\"ten\",\"2\":\"two\",\"z\":1},[]]}",
+      "sha256": "547d3561312b43beae01c6cbc10b9a668ce1d56516c591293e263718c9cdc65c"
+    }
+  ],
+  "descriptorVectors": [
+    {
+      "id": "minimal_name_only",
+      "origin": "generated",
+      "description": "Only required name is present; all five absent optional fields are omitted rather than null.",
+      "descriptorJson": "{\"name\":\"ping\"}",
+      "canonical": "{\"name\":\"ping\"}",
+      "sha256": "3f1b5ce7170804143ea6c840825f11e1fce1aed30dba5b7f0d83220f84066889"
+    },
+    {
+      "id": "explicit_empty_fields",
+      "origin": "generated",
+      "description": "Explicit empty optional fields (\"\", {}) are preserved and produce a distinct digest from minimal_name_only.",
+      "descriptorJson": "{\"name\":\"ping\",\"title\":\"\",\"description\":\"\",\"inputSchema\":{},\"outputSchema\":{},\"annotations\":{}}",
+      "canonical": "{\"annotations\":{},\"description\":\"\",\"inputSchema\":{},\"name\":\"ping\",\"outputSchema\":{},\"title\":\"\"}",
+      "sha256": "eb56694d1ef920f2fd589b09c9c1c4fe44608a8151a842bbb00ee2a887cf7870"
+    },
+    {
+      "id": "extra_non_contract_fields_ignored",
+      "origin": "generated",
+      "description": "Fields outside {name,title,description,inputSchema,outputSchema,annotations} are ignored; digest matches minimal_name_only.",
+      "descriptorJson": "{\"name\":\"ping\",\"_meta\":{\"vendor\":\"acme\",\"revision\":7},\"x-extra\":true}",
+      "canonical": "{\"name\":\"ping\"}",
+      "sha256": "3f1b5ce7170804143ea6c840825f11e1fce1aed30dba5b7f0d83220f84066889"
+    },
+    {
+      "id": "full_description_no_prefix",
+      "origin": "generated",
+      "description": "Full multiline description with quotes, unicode, and solidus is hashed verbatim with no prefix or truncation.",
+      "descriptorJson": "{\"name\":\"orders_cancel\",\"title\":\"Cancel Order\",\"description\":\"Cancel an active order.\\nNever retry without checking status/receipt \\\"id\\\".\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"order_id\"],\"properties\":{\"order_id\":{\"type\":\"string\"}}},\"annotations\":{\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false,\"readOnlyHint\":false}}",
+      "canonical": "{\"annotations\":{\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false,\"readOnlyHint\":false},\"description\":\"Cancel an active order.\\nNever retry without checking status/receipt \\\"id\\\".\",\"inputSchema\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"name\":\"orders_cancel\",\"title\":\"Cancel Order\"}",
+      "sha256": "be61bba210c094185399248080b7763d1bf319633e974dd88acf0f6a11ae359d"
+    },
+    {
+      "id": "integer_like_keys_in_schema",
+      "origin": "generated",
+      "description": "Integer-like keys inside inputSchema and annotations sort by UTF-16 code units, not JS array-index order.",
+      "descriptorJson": "{\"name\":\"status_lookup\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"10\":{\"type\":\"string\"},\"2\":{\"type\":\"string\"},\"1\":{\"type\":\"string\"},\"007\":{\"type\":\"string\"},\"a\":{\"type\":\"string\"}}},\"annotations\":{\"10\":\"ten\",\"2\":\"two\"}}",
+      "canonical": "{\"annotations\":{\"10\":\"ten\",\"2\":\"two\"},\"inputSchema\":{\"properties\":{\"007\":{\"type\":\"string\"},\"1\":{\"type\":\"string\"},\"10\":{\"type\":\"string\"},\"2\":{\"type\":\"string\"},\"a\":{\"type\":\"string\"}},\"type\":\"object\"},\"name\":\"status_lookup\"}",
+      "sha256": "47bb809051c2fb17c284c2339893227669ed24fcb368cb3040c9ce6b3bfb43e5"
+    },
+    {
+      "id": "float_one_point_zero",
+      "origin": "generated",
+      "description": "Numeric schema constraints written as 1.0, -0.0, and 0.50 canonicalize identically to integer_one_equivalent.",
+      "descriptorJson": "{\"name\":\"rate_limit\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"weight\":{\"type\":\"number\",\"minimum\":-0.0,\"maximum\":1.0,\"multipleOf\":0.50}}}}",
+      "canonical": "{\"inputSchema\":{\"properties\":{\"weight\":{\"maximum\":1,\"minimum\":0,\"multipleOf\":0.5,\"type\":\"number\"}},\"type\":\"object\"},\"name\":\"rate_limit\"}",
+      "sha256": "2b6ebca4ffe62c9fe88722d3fa02c98d445df1dfa21f3386294539b4b8cfe14f"
+    },
+    {
+      "id": "integer_one_equivalent",
+      "origin": "generated",
+      "description": "Numeric schema constraints written as 1, 0, and 0.5 produce the exact same digest as float_one_point_zero.",
+      "descriptorJson": "{\"name\":\"rate_limit\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"weight\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1,\"multipleOf\":0.5}}}}",
+      "canonical": "{\"inputSchema\":{\"properties\":{\"weight\":{\"maximum\":1,\"minimum\":0,\"multipleOf\":0.5,\"type\":\"number\"}},\"type\":\"object\"},\"name\":\"rate_limit\"}",
+      "sha256": "2b6ebca4ffe62c9fe88722d3fa02c98d445df1dfa21f3386294539b4b8cfe14f"
+    },
+    {
+      "id": "astral_and_combining_chars",
+      "origin": "generated",
+      "description": "Astral characters, combining marks, and RFC 8785 Section 3.2.3 key sorting (U+1F600 before U+FB33) inside annotations.",
+      "descriptorJson": "{\"name\":\"unicode_tool\",\"title\":\"Tool \\ud83d\\ude00 \\ud801\\udc37\",\"description\":\"Combining mark e\\u0301 preserved verbatim.\",\"annotations\":{\"\\ufb33\":\"hebrew\",\"\\ud83d\\ude00\":\"emoji\"}}",
+      "canonical": "{\"annotations\":{\"😀\":\"emoji\",\"דּ\":\"hebrew\"},\"description\":\"Combining mark é preserved verbatim.\",\"name\":\"unicode_tool\",\"title\":\"Tool 😀 𐐷\"}",
+      "sha256": "27f72fa6e58c0d3f7a393a0df28aa5753c153395314c24d7201c8564f5b0c5cf"
+    },
+    {
+      "id": "nfc_description",
+      "origin": "generated",
+      "description": "NFC precomposed description (caf\\u00e9); must differ from nfd_description.",
+      "descriptorJson": "{\"name\":\"menu_search\",\"description\":\"Search caf\\u00e9 menu\"}",
+      "canonical": "{\"description\":\"Search café menu\",\"name\":\"menu_search\"}",
+      "sha256": "857cfacf6cfb45e888737fe07e2b37089ae617fd082c8eda7d4f290cc8b0f33b"
+    },
+    {
+      "id": "nfd_description",
+      "origin": "generated",
+      "description": "NFD decomposed description (cafe\\u0301); must differ from nfc_description.",
+      "descriptorJson": "{\"name\":\"menu_search\",\"description\":\"Search cafe\\u0301 menu\"}",
+      "canonical": "{\"description\":\"Search café menu\",\"name\":\"menu_search\"}",
+      "sha256": "582b2662748408c68a8735613fdd368d30d443efd0d4d8673c2beab13cd7f688"
+    },
+    {
+      "id": "nested_arrays_and_output_schema",
+      "origin": "generated",
+      "description": "Nested arrays preserve order while nested objects sort keys recursively across both inputSchema and outputSchema.",
+      "descriptorJson": "{\"name\":\"search_records\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"filters\":{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1},{\"type\":\"integer\",\"maximum\":100,\"minimum\":0}]}}}},\"outputSchema\":{\"type\":\"object\",\"required\":[\"items\",\"nextCursor\"],\"properties\":{\"nextCursor\":{\"type\":[\"string\",\"null\"]},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"z\":{\"type\":\"number\"},\"a\":{\"type\":\"string\"}}}}}}}",
+      "canonical": "{\"inputSchema\":{\"properties\":{\"filters\":{\"items\":{\"anyOf\":[{\"minLength\":1,\"type\":\"string\"},{\"maximum\":100,\"minimum\":0,\"type\":\"integer\"}]},\"type\":\"array\"}},\"type\":\"object\"},\"name\":\"search_records\",\"outputSchema\":{\"properties\":{\"items\":{\"items\":{\"properties\":{\"a\":{\"type\":\"string\"},\"z\":{\"type\":\"number\"}},\"type\":\"object\"},\"type\":\"array\"},\"nextCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\"],\"type\":\"object\"}}",
+      "sha256": "80463ba84fa1fb1606b97a028565d3aef70eb97cac7267b5edfcd86bc57ca3c7"
+    }
+  ]
+}
