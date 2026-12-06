@@ -13,6 +13,7 @@ import type {
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { Command } from "commander";
 import type { CliIO } from "../io.js";
+import { VERSION } from "../program.js";
 import type { CommandContext } from "./context.js";
 import { isOwnLoopbackHost, json } from "./fleet-http-io.js";
 import { measuredAccuracyFromReport } from "./ladder-status.js";
@@ -361,7 +362,7 @@ export async function prepareFleetForWorkspace(
         })),
         {
           name: "anvil-fleet",
-          version: "0.1.0",
+          version: VERSION,
           // A Branchyard caller dials `<connector>__<tool>` whatever else the
           // gateway serves, and is offered only what its grant allows.
           ...(grants !== undefined

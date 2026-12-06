@@ -2413,6 +2413,16 @@
         "packages/runtime/src/observability.test.ts",
         "packages/runtime/src/boot.test.ts"
       ]
+    },
+    {
+      "id": "generators/bundle-package-pin-lockstep",
+      "file": "packages/generators/src/bundle.ts",
+      "control": "Generated bundle package.json pins @anvil/* dependencies in lockstep with the workspace release version. Drift the @anvil/runtime pin and generated bundles resolve an incompatible runtime release.",
+      "find": "      \"@anvil/runtime\": \"^0.1.0\",",
+      "replace": "      \"@anvil/runtime\": \"^0.2.0\",",
+      "tests": [
+        "packages/cli/src/version-lockstep.test.ts"
+      ]
     }
   ]
 }
