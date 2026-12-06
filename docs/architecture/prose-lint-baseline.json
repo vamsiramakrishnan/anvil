@@ -1,0 +1,22 @@
+{
+  "$comment": [
+    "Ratchet baseline for `pnpm lint:prose` (scripts/lint-writing-style.mjs).",
+    "Per-rule finding counts across canonical Markdown docs (README.md, docs/, and checked-in pages under apps/docs/src/content/docs/; gitignored synced mirrors are skipped so local runs match CI).",
+    "Counts may only fall. Run `pnpm lint:prose -- --update` after removing findings to bank lower counts; `--update` refuses to raise any count."
+  ],
+  "total": 1828,
+  "rules": {
+    "throat-clearing": 0,
+    "faux-insight": 0,
+    "rhetorical-utility": 0,
+    "interpretive-metadiscourse": 0,
+    "fake-profound": 1,
+    "importance-puffery": 0,
+    "superficial-analysis": 0,
+    "assistant-jargon": 2,
+    "self-certifying-output": 0,
+    "summary-ending": 0,
+    "dramatic-fragment": 0,
+    "em-dash": 1825
+  }
+}

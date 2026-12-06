@@ -2433,6 +2433,16 @@
       "tests": [
         "packages/cli/src/docs-mutant-counts.test.ts"
       ]
+    },
+    {
+      "id": "docs/prose-lint-ratchet-fails-on-rise",
+      "file": "scripts/lint-writing-style.mjs",
+      "control": "lint-writing-style fails whenever any rule's finding count exceeds its ratcheted baseline. Skip the rise check and new prose regressions pass CI and pre-push silently.",
+      "find": "    if (current > allowed) {",
+      "replace": "    if (false && current > allowed) {",
+      "tests": [
+        "packages/cli/src/prose-lint.test.ts"
+      ]
     }
   ]
 }
