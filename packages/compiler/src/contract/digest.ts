@@ -16,6 +16,10 @@ import type { AppliedOverlay, PolicyOverlay, SemanticOverlayAssertion } from "./
  * The compiler implementation version that participates in a contract digest.
  * Bumped when the compiler's semantics change so a cached pack keyed on the digest
  * is invalidated by a compiler upgrade, not just an input change.
+ *
+ * `CONTRACT_COMPILER_VERSION` is a direct input to `contractDigest` and the
+ * golden vectors in `packages/air/src/__vectors__/canonical-hashes.json`: any
+ * deliberate bump must update those vectors in the same commit.
  */
 export const CONTRACT_COMPILER_VERSION = "0.1.0";
 

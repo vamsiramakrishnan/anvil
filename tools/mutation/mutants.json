@@ -2350,6 +2350,16 @@
       "tests": [
         "packages/runtime/src/vendor-stand-ins.test.ts"
       ]
+    },
+    {
+      "id": "air/hash-canonical-key-order",
+      "file": "packages/air/src/hash.ts",
+      "control": "hashCanonical sorts non-index object keys lexicographically so stored contract and operation digests remain stable across property orderings. Reverse key sorting and every multi-key canonical hash silently drifts.",
+      "find": "  named.sort();",
+      "replace": "  named.sort().reverse();",
+      "tests": [
+        "packages/air/src/hash.vectors.test.ts"
+      ]
     }
   ]
 }
