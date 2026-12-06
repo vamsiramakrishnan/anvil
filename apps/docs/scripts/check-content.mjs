@@ -5,8 +5,10 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SITE_BASE } from "../src/lib/site-meta.mjs";
+import { checkMutantCountsInMarkdown, loadMutantRosterCount } from "./lib/mutant-counts.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = resolve(HERE, "..", "..", "..");
 const DOCS_ROOT = resolve(HERE, "..", "src", "content", "docs");
 const PUBLIC_ROOT = resolve(HERE, "..", "public");
 
@@ -18,6 +20,11 @@ function filesUnder(dir) {
 }
 
 const pages = filesUnder(DOCS_ROOT).filter((path) => [".md", ".mdx"].includes(extname(path)));
+const repoDocPages = [
+  resolve(REPO_ROOT, "README.md"),
+  ...filesUnder(resolve(REPO_ROOT, "docs")).filter((path) => [".md", ".mdx"].includes(extname(path))),
+].filter((path) => existsSync(path));
+const expectedMutantCount = loadMutantRosterCount(REPO_ROOT);
 const normalizedBase = SITE_BASE.replace(/^\//, "").replace(/\/$/, "");
 
 function pageRoute(path) {
@@ -62,6 +69,7 @@ for (const path of pages) {
   if (!fm) failures.push(`${name}: missing YAML frontmatter`);
   if (!/^title:\s*\S/m.test(fm)) failures.push(`${name}: missing frontmatter title`);
   if (!/^description:\s*\S/m.test(fm)) failures.push(`${name}: missing frontmatter description`);
+  failures.push(...checkMutantCountsInMarkdown(raw, name, expectedMutantCount));
 
   for (const target of targets(raw)) {
     if (/^(?:[a-z][a-z0-9+.-]*:|#)/i.test(target)) continue;
@@ -86,10 +94,18 @@ for (const path of pages) {
   }
 }
 
+for (const path of repoDocPages) {
+  const raw = readFileSync(path, "utf8");
+  const name = relative(REPO_ROOT, path).split(sep).join("/");
+  failures.push(...checkMutantCountsInMarkdown(raw, name, expectedMutantCount));
+}
+
 if (failures.length > 0) {
   console.error(`Documentation validation failed (${failures.length} issue${failures.length === 1 ? "" : "s"}):`);
   for (const failure of failures) console.error(`- ${failure}`);
   process.exitCode = 1;
 } else {
-  console.log(`validated ${pages.length} documentation pages and their local links`);
+  console.log(
+    `validated ${pages.length} documentation pages, their local links, and mutant counts across ${repoDocPages.length} repo docs (roster: ${expectedMutantCount})`,
+  );
 }

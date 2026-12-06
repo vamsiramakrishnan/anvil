@@ -149,11 +149,13 @@ the condition, but not the defect class — a test can be well-typed, fully
 covered, and still assert nothing. So the wave that follows it is the control
 that makes *a check which reports success without having run* structurally hard.
 
+<!-- dated: 2026-09-20 -->
 `tools/mutation/run.mjs` deletes one safety control at a time and requires the
 declared tests to notice. **18 mutants across four modules, all killed**, run in
 CI after `pnpm test`. The roster is `mutants.json`; each entry names the
 invariant its deletion removes, so a survivor is legible as either a gap or a
 non-issue rather than a line number.
+<!-- /dated -->
 
 Coverage cannot see this defect class. Every example this programme has found —
 the assertion after a swallowed `TypeError`, the test body behind
@@ -196,11 +198,19 @@ IPC channel closing. That is worth stating precisely: the difference between
 "import refuses this file" and "import never returns" is the difference between
 an error message and a stuck pipeline.
 
+<!-- dated: 2026-09-20 -->
 **Scope, stated plainly.** 18 mutants over the estate install/import/attestation
 path and the apictl reader. That is the code this programme moved, not the whole
 safety surface — `runtime/executor.ts`, idempotency, and the approval gates are
 covered by tests but not yet by mutants. The roster is meant to grow with each
 wave rather than to claim completeness now.
+<!-- /dated -->
+
+**Scope update (2026-12-06).** The mutation roster in `tools/mutation/mutants.json`
+now covers `packages/runtime/src/executor.ts`, idempotency, approval gates, and
+the wider compiler and runtime safety surface. Read the live count directly from
+`tools/mutation/mutants.json`; `apps/docs/scripts/check-content.mjs` checks any
+undated mutant count in docs against that file.
 
 ## Assertions that cannot distinguish what they assert (wave 7)
 
@@ -389,6 +399,7 @@ stable identity and keyed order-independently).
 | `estate-contract-attestation.ts` | 314 | pure attestation; diagnostics and decisions out |
 | `estate-import-policy.ts` | 168 | pure rules; rejection-or-`undefined` |
 
+<!-- dated: 2026-09-20 -->
 **+63 tests** (23 install, 21 policy, 19 attestation). **Twenty-two mutants** were used to confirm the new suites bite before they were
 trusted. Each of these turns a suite red: removing the unmanaged-output refusal,
 the identity-collision check, the rollback, the backup-cleanup warning, the
@@ -400,6 +411,7 @@ refusal, the absent-entrypoint refusal, the missing-coordinate supersession, the
 duplicate-route flag, the unattestable-coordinate flag, path-parameter
 normalization, inferring authority among several definitions, and an off-by-one
 on the reason-length bound.
+<!-- /dated -->
 
 One mutant initially appeared to survive. It had not been applied — the search
 string contained `$1`, which the shell expanded to nothing. Re-run with correct

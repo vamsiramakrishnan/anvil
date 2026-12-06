@@ -2423,6 +2423,16 @@
       "tests": [
         "packages/cli/src/version-lockstep.test.ts"
       ]
+    },
+    {
+      "id": "docs/mutant-count-check-enforces-roster",
+      "file": "apps/docs/scripts/lib/mutant-counts.mjs",
+      "control": "checkMutantCountsInMarkdown rejects any undated mutant count that disagrees with tools/mutation/mutants.json. Drop the mismatch comparison and stale counts in documentation pass docs:check silently.",
+      "find": "    if (count !== expectedCount) {",
+      "replace": "    if (false && count !== expectedCount) {",
+      "tests": [
+        "packages/cli/src/docs-mutant-counts.test.ts"
+      ]
     }
   ]
 }
