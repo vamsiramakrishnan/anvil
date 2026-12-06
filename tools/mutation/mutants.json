@@ -2360,6 +2360,37 @@
       "tests": [
         "packages/air/src/hash.vectors.test.ts"
       ]
+    },
+    {
+      "id": "air/write-file-atomic-fsyncs-temp",
+      "file": "packages/air/src/fs.ts",
+      "control": "writeFileAtomic flushes the temporary file descriptor with fsyncSync before renaming it into place. Skip the fsync and a crash right after rename can leave a zero-length or partial target file.",
+      "find": "      ops.fsyncSync(fd); // sync temp file before rename",
+      "replace": "      /* fsync omitted */",
+      "tests": [
+        "packages/air/src/fs.test.ts"
+      ]
+    },
+    {
+      "id": "air/append-durable-fsyncs-fd",
+      "file": "packages/air/src/fs.ts",
+      "control": "appendDurable flushes appended bytes to disk via fsyncSync before returning. Drop the fsync and committed approval, audit, or spool records can vanish from the page cache on a crash.",
+      "find": "    if (fsync) ops.fsyncSync(fd); // sync appended bytes",
+      "replace": "    if (false && fsync) ops.fsyncSync(fd); // sync appended bytes",
+      "tests": [
+        "packages/air/src/fs.test.ts"
+      ]
+    },
+    {
+      "id": "air/read-jsonl-durable-rejects-interior-corruption",
+      "file": "packages/air/src/fs.ts",
+      "control": "readJsonlDurable only reports an unterminated final line as torn_final_line and always throws on malformed interior lines. Treat every line as a torn candidate and corrupt interior approval records stop failing.",
+      "find": "    const isTornCandidate = index === lastNonEmptyIndex && !endedWithNewline;",
+      "replace": "    const isTornCandidate = true;",
+      "tests": [
+        "packages/air/src/fs.test.ts",
+        "packages/generators/src/approval-record.durable.test.ts"
+      ]
     }
   ]
 }

@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { appendFileSync, mkdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { ErrorCode } from "@anvil/air";
+import { appendDurable } from "@anvil/air/fs";
 
 /**
  * The execution record (spec §15). Every call emits one. It is OpenTelemetry-
@@ -64,10 +65,13 @@ export const noopObserver: Observer = { onRecord() {} };
  * a sensor for the model it was compiled from.
  *
  * Each line is stamped with the wall-clock time at write, which the record
- * itself deliberately does not carry. Write failures are swallowed after the
- * first: an observability sink must never take down the serving path, and a
- * spool that starts failing mid-flight (disk full, volume gone) degrades to
- * exactly what not configuring it would have been.
+ * itself deliberately does not carry. Appends use `appendDurable` (per-line
+ * `fsyncSync`): because `Observer` has no shutdown/flush hook, per-line fsync
+ * prevents page-cache record loss on crash, trading one synchronous fsync
+ * syscall sequence per execution record. Write failures are swallowed after
+ * the first (`broken = true`): an observability sink must never take down the
+ * serving path, and a spool that starts failing mid-flight (disk full, volume
+ * gone) degrades to exactly what not configuring it would have been.
  */
 export class JsonlRecordSpool implements Observer {
   private readonly file: string;
@@ -83,7 +87,10 @@ export class JsonlRecordSpool implements Observer {
   onRecord(record: ExecutionRecord): void {
     if (this.broken) return;
     try {
-      appendFileSync(this.file, `${JSON.stringify({ at: new Date().toISOString(), ...record })}\n`);
+      appendDurable(this.file, `${JSON.stringify({ at: new Date().toISOString(), ...record })}\n`, {
+        mode: 0o600,
+        createDir: false,
+      });
       this.count++;
     } catch {
       this.broken = true;

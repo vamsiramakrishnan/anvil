@@ -25,8 +25,8 @@
     "Out of scope: certification check ids (`static/*`, `exec/*`), AIR predicate names",
     "(`anvil/*`), and MIME types. Those are contracts too, but different ones."
   ],
-  "total": 489,
-  "asserted": 349,
+  "total": 490,
+  "asserted": 350,
   "unasserted": 140,
   "codes": {
     "air/incompatible_version": {
@@ -2141,6 +2141,12 @@
     "profile/invalid": {
       "packages": [
         "cli"
+      ],
+      "asserted": true
+    },
+    "refinement/case_corrupt": {
+      "packages": [
+        "refinement"
       ],
       "asserted": true
     },
