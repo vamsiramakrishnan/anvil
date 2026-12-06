@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -188,12 +188,15 @@ describe("certifyBundle call sites do not agree on what certification means", ()
     const writers: string[] = [];
     const walk = (current: string): void => {
       for (const entry of readdirSync(current, { withFileTypes: true })) {
+        if (entry.name === "node_modules" || entry.name === "dist") continue;
         const full = join(current, entry.name);
-        if (statSync(full).isDirectory()) {
+        if (entry.isDirectory()) {
           walk(full);
           continue;
         }
-        if (!entry.name.endsWith(".ts") || entry.name.endsWith(".test.ts")) continue;
+        if (!entry.isFile() || !entry.name.endsWith(".ts") || entry.name.endsWith(".test.ts")) {
+          continue;
+        }
         const text = readFileSync(full, "utf8");
         if (text.includes("CERTIFICATION_FILE") && /writeFileSync\s*\(/.test(text)) {
           writers.push(full.slice(root.length));

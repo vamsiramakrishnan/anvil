@@ -279,7 +279,13 @@ describe("mutations call the lifted library functions and report their result", 
     expect(view.reprojection).toBeUndefined();
     expect(view.approved).toEqual([pending.id]);
     expect(view.preview?.subjects).toEqual([
-      { kind: "operation", id: pending.id, from: "review_required", to: "approved" },
+      {
+        kind: "operation",
+        id: pending.id,
+        from: "review_required",
+        to: "approved",
+        operationDigest: expect.stringMatching(/^[0-9a-f]{64}$/),
+      },
     ]);
     expect(view.preview?.mcpTools.added).toContain(pending.mcp.toolName);
     expect(view.preview?.cliCommands.added).toContain(pending.cli.command);

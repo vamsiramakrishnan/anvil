@@ -224,6 +224,7 @@ try {
     ANVIL_VAULT_DIR: join(work, "vault"),
     ANVIL_AUDIT_FILE: auditFile,
     ANVIL_ALLOWED_HOSTS: "127.0.0.1",
+    ANVIL_OTEL_EXPORTER: "stdout",
   };
   gateway = spawn(
     process.execPath,
