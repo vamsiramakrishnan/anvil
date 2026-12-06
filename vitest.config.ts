@@ -24,6 +24,7 @@ export default defineConfig({
       "@anvil/simulator": pkg("simulator"),
       "@anvil/certification": pkg("certification"),
       "@anvil/targets": pkg("targets"),
+      "@anvil/test-support": pkg("test-support"),
       "@anvil/console": pkg("console"),
     },
   },

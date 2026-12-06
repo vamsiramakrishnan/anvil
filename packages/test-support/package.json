@@ -1,0 +1,33 @@
+{
+  "name": "@anvil/test-support",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared hermetic test helpers for polling predicates without fixed sleeps.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.17.0"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --root ../.. packages/test-support/src",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.1",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}
