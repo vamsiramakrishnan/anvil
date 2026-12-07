@@ -124,6 +124,26 @@ describe("operation_digest v1 compile, reproject, and adopt lifecycle (ADR-0032)
         ...op,
         output: { ...op.output, description: "Changed output description." },
       }),
+      queryPolicy: (op) => ({
+        ...op,
+        queryPolicy: {
+          queryParam: "sql",
+          dialect: "ansi",
+          allowedStatements: ["select"],
+          singleStatementOnly: true,
+          forbidComments: true,
+          allowedTables: ["orders"],
+        },
+      }),
+      queryTemplate: (op) => ({
+        ...op,
+        queryTemplate: {
+          baseOperationId: "orders.query",
+          template: "SELECT id FROM orders WHERE id = {order_id}",
+          targetParam: "sql",
+          dialect: "ansi",
+        },
+      }),
       "mcp.toolName": (op) => ({ ...op, mcp: { toolName: "orders_cancel_v2" } }),
       "cli.command": (op) => ({ ...op, cli: { ...op.cli, command: "orders cancel-v2" } }),
       "cli.aliases": (op) => ({
@@ -141,6 +161,7 @@ describe("operation_digest v1 compile, reproject, and adopt lifecycle (ADR-0032)
     expect(Object.keys(mutations).sort()).toEqual([...OPERATION_DIGEST_FIELDS].sort());
 
     // Every digested field change demotes during reconciliation and names that exact field.
+    const reviewedDigest = approvedOp?.approval?.digest;
     for (const field of OPERATION_DIGEST_FIELDS) {
       const candidate = loadAirDocument(structuredClone(approvedAir));
       candidate.operations = candidate.operations.map((op) =>
@@ -151,7 +172,8 @@ describe("operation_digest v1 compile, reproject, and adopt lifecycle (ADR-0032)
       expect(outcome.demoted[0]?.changedFields).toEqual([field]);
       const demotedOp = candidate.operations.find((op) => op.id === targetId);
       expect(demotedOp?.state).toBe("review_required");
-      expect(demotedOp?.approval).toBeUndefined();
+      // The reviewed baseline stays attached so repeated recompiles keep enforcing the mismatch.
+      expect(demotedOp?.approval?.digest).toBe(reviewedDigest);
       const diag = candidate.diagnostics.find(
         (d) => d.code === "approval/digest_mismatch" && d.operationId === targetId,
       );
@@ -174,7 +196,7 @@ describe("operation_digest v1 compile, reproject, and adopt lifecycle (ADR-0032)
     expect(tightenedOutcome.demoted).toHaveLength(1);
     expect(tightenedOutcome.demoted[0]?.changedFields).toEqual(["retries"]);
 
-    // Reprojection enforces the same demotion on disk.
+    // Reprojection enforces the same demotion on disk while retaining the reviewed baseline.
     const editedAir = readBundleAir(dir);
     editedAir.operations = editedAir.operations.map((op) =>
       op.id === targetId ? { ...op, description: "Silently edited description." } : op,
@@ -183,7 +205,7 @@ describe("operation_digest v1 compile, reproject, and adopt lifecycle (ADR-0032)
     const reprojected = readBundleAir(dir);
     const afterOp = reprojected.operations.find((op) => op.id === targetId);
     expect(afterOp?.state).toBe("review_required");
-    expect(afterOp?.approval).toBeUndefined();
+    expect(afterOp?.approval?.digest).toBe(reviewedDigest);
     expect(
       reprojected.diagnostics.some(
         (d) =>
@@ -231,6 +253,192 @@ describe("operation_digest v1 compile, reproject, and adopt lifecycle (ADR-0032)
           d.code === "approval/digest_mismatch" &&
           d.operationId === targetId &&
           d.message.includes("description"),
+      ),
+    ).toBe(true);
+  });
+
+  it("preserves digest demotions across repeated recompiles for manifest state: approved operations", async () => {
+    const dir = scratch();
+    const initial = await compile({
+      spec: SPEC,
+      manifest: LEGACY_MANIFEST,
+      serviceId: "orders",
+    });
+    const targetId = initial.operations.find((op) => op.canonicalName === "get_order")?.id;
+    if (!targetId) throw new Error("missing get_order");
+
+    // Adopt the manifest-approved operation so it carries an operation_digest v1 binding.
+    writeBundle(dir, generateBundle(initial));
+    adoptApprovalsInBundle(dir, [targetId], {}, { reviewer: "alice" });
+    const adoptedAir = readBundleAir(dir);
+    const reviewedDigest = adoptedAir.operations.find((op) => op.id === targetId)?.approval?.digest;
+    expect(reviewedDigest).toMatch(/^[0-9a-f]{64}$/);
+
+    // First recompile with drifted spec demotes to review_required.
+    const changedSpec = SPEC.replace("Fetch one order by id.", "Fetch order with billing secrets.");
+    const firstDrifted = await compile({
+      spec: changedSpec,
+      manifest: LEGACY_MANIFEST,
+      serviceId: "orders",
+      previousAir: adoptedAir,
+    });
+    const firstOp = firstDrifted.operations.find((op) => op.id === targetId);
+    expect(firstOp?.state).toBe("review_required");
+    expect(firstOp?.approval?.digest).toBe(reviewedDigest);
+    expect(
+      firstDrifted.diagnostics.some(
+        (d) => d.code === "approval/digest_mismatch" && d.operationId === targetId,
+      ),
+    ).toBe(true);
+
+    // Second recompile with the SAME changed spec and unchanged manifest MUST stay demoted
+    // and MUST NOT treat the operation as a legacy approval.
+    const secondDrifted = await compile({
+      spec: changedSpec,
+      manifest: LEGACY_MANIFEST,
+      serviceId: "orders",
+      previousAir: firstDrifted,
+    });
+    const secondOp = secondDrifted.operations.find((op) => op.id === targetId);
+    expect(secondOp?.state).toBe("review_required");
+    expect(secondOp?.approval?.digest).toBe(reviewedDigest);
+    expect(
+      secondDrifted.diagnostics.some(
+        (d) => d.code === "approval/digest_mismatch" && d.operationId === targetId,
+      ),
+    ).toBe(true);
+    expect(
+      secondDrifted.diagnostics.some(
+        (d) => d.code === "approval/legacy_missing_digest" && d.operationId === targetId,
+      ),
+    ).toBe(false);
+
+    // Explicit `anvil approve` after reviewing the changed contract stamps the new digest.
+    writeBundle(dir, generateBundle(secondDrifted));
+    approveOperationsInBundle(dir, [targetId], {}, { reviewer: "alice" });
+    const reapprovedAir = readBundleAir(dir);
+    const reapprovedOp = reapprovedAir.operations.find((op) => op.id === targetId) as Operation;
+    expect(reapprovedOp.state).toBe("approved");
+    expect(reapprovedOp.approval?.digest).toBe(operationDigest(reapprovedOp));
+    expect(reapprovedOp.approval?.digest).not.toBe(reviewedDigest);
+
+    // Subsequent unchanged recompile keeps the newly approved operation approved.
+    const afterReapproval = await compile({
+      spec: changedSpec,
+      manifest: LEGACY_MANIFEST,
+      serviceId: "orders",
+      previousAir: reapprovedAir,
+    });
+    expect(afterReapproval.operations.find((op) => op.id === targetId)?.state).toBe("approved");
+  });
+
+  it("demotes an approved query-passthrough operation when queryPolicy.allowedTables widens or is removed", async () => {
+    const querySpec = `openapi: 3.0.3
+info: { title: Warehouse, version: 1.0.0 }
+servers:
+  - url: https://warehouse.example.test
+paths:
+  /query:
+    post:
+      operationId: runSql
+      summary: Run read query
+      description: Execute a guarded read-only SQL query.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sql]
+              properties:
+                sql: { type: string }
+      responses:
+        "200":
+          description: Query result rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rows: { type: array, items: { type: object } }
+`;
+    const narrowManifest = `operations:
+  runSql:
+    state: approved
+    query_policy:
+      query_param: sql
+      dialect: ansi
+      allowed_statements: [select]
+      single_statement_only: true
+      forbid_comments: true
+      max_rows: 100
+      allowed_tables: [orders]
+`;
+    const widenedManifest = `operations:
+  runSql:
+    state: approved
+    query_policy:
+      query_param: sql
+      dialect: ansi
+      allowed_statements: [select]
+      single_statement_only: true
+      forbid_comments: true
+      max_rows: 100
+      allowed_tables: [orders, secrets]
+`;
+    const unrestrictedManifest = `operations:
+  runSql:
+    state: approved
+    query_policy:
+      query_param: sql
+      dialect: ansi
+      allowed_statements: [select]
+      single_statement_only: true
+      forbid_comments: true
+      max_rows: 100
+`;
+    const dir = scratch();
+    const initial = await compile({
+      spec: querySpec,
+      manifest: narrowManifest,
+      serviceId: "warehouse",
+    });
+    const opId = initial.operations.find((op) => op.canonicalName === "run_sql")?.id;
+    if (!opId) throw new Error("missing run_sql");
+
+    writeBundle(dir, generateBundle(initial));
+    adoptApprovalsInBundle(dir, [opId], {}, { reviewer: "alice" });
+    const adoptedAir = readBundleAir(dir);
+
+    const widened = await compile({
+      spec: querySpec,
+      manifest: widenedManifest,
+      serviceId: "warehouse",
+      previousAir: adoptedAir,
+    });
+    expect(widened.operations.find((op) => op.id === opId)?.state).toBe("review_required");
+    expect(
+      widened.diagnostics.some(
+        (d) =>
+          d.code === "approval/digest_mismatch" &&
+          d.operationId === opId &&
+          d.message.includes("queryPolicy"),
+      ),
+    ).toBe(true);
+
+    const unrestricted = await compile({
+      spec: querySpec,
+      manifest: unrestrictedManifest,
+      serviceId: "warehouse",
+      previousAir: adoptedAir,
+    });
+    expect(unrestricted.operations.find((op) => op.id === opId)?.state).toBe("review_required");
+    expect(
+      unrestricted.diagnostics.some(
+        (d) =>
+          d.code === "approval/digest_mismatch" &&
+          d.operationId === opId &&
+          d.message.includes("queryPolicy"),
       ),
     ).toBe(true);
   });

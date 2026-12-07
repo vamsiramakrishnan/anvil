@@ -38,9 +38,12 @@ function manifestExplicitlyNonApproved(op: Operation): boolean {
  * during a recompile or reprojection:
  *
  *  - Matching digest: keeps `state: "approved"` and refreshes `op.approval`.
- *  - Mismatched digest: demotes to `state: "review_required"`, clears
- *    `op.approval`, records a reviewNote, and emits `approval/digest_mismatch`
- *    naming every changed field. No tightening exception exists in v1.
+ *  - Mismatched digest: demotes to `state: "review_required"`, retains the
+ *    reviewed `op.approval` baseline (so repeated recompiles with an unchanged
+ *    `state: approved` manifest cannot forget the mismatch and fall back to a
+ *    legacy approval), records a reviewNote, and emits
+ *    `approval/digest_mismatch` naming every changed field. No tightening
+ *    exception exists in v1.
  *  - Legacy approval without a digest: NEVER silently demotes; emits warning
  *    `approval/legacy_missing_digest` guiding the operator to
  *    `anvil approve --adopt`.
@@ -58,10 +61,15 @@ export function reconcileApprovalDigests(
 
   for (const op of air.operations) {
     const prevOp = previousById.get(op.id);
-    const prevBinding = prevOp?.state === "approved" ? prevOp.approval : undefined;
+    // Any previously stamped reviewed baseline (even if an earlier compile
+    // already demoted `prevOp` to `review_required`) must remain visible so a
+    // manifest declaring `state: approved` cannot turn a demoted operation into
+    // a legacy approval on the next recompile.
+    const prevReviewedBinding = prevOp?.approval;
+    const prevApprovedBinding = prevOp?.state === "approved" ? prevOp.approval : undefined;
 
     if (op.state === "approved") {
-      const binding = op.approval ?? prevBinding;
+      const binding = op.approval ?? prevReviewedBinding;
       if (!binding) {
         legacy.push(op.id);
         air.diagnostics.push({
@@ -81,11 +89,11 @@ export function reconcileApprovalDigests(
       }
 
       const changedFields = diffOperationDigestFields(op, {
-        previousOperation: prevOp,
+        previousOperation: prevOp?.state === "approved" ? prevOp : undefined,
         fieldDigests: binding.fields,
       });
       op.state = "review_required";
-      delete op.approval;
+      op.approval = binding;
       const fieldSummary = changedFields.length > 0 ? changedFields.join(", ") : "operation_digest";
       const note = `Operation '${op.id}' changed after approval (changed fields: ${fieldSummary}); demoted to review_required. Inspect and re-approve with \`anvil approve\`.`;
       if (!op.reviewNotes.includes(note)) op.reviewNotes.push(note);
@@ -106,19 +114,19 @@ export function reconcileApprovalDigests(
 
     // Recompile carry-forward for operations previously approved via `anvil approve`
     // (stamped in `previousAir` rather than declared `state: approved` in manifest).
-    if (op.state !== "blocked" && prevBinding && !manifestExplicitlyNonApproved(op)) {
+    if (op.state !== "blocked" && prevApprovedBinding && !manifestExplicitlyNonApproved(op)) {
       const currentDigest = operationDigest(op);
-      if (prevBinding.digest === currentDigest) {
+      if (prevApprovedBinding.digest === currentDigest) {
         op.state = "approved";
         op.approval = buildOperationApprovalBinding(op);
         preserved.push(op.id);
       } else {
         const changedFields = diffOperationDigestFields(op, {
           previousOperation: prevOp,
-          fieldDigests: prevBinding.fields,
+          fieldDigests: prevApprovedBinding.fields,
         });
         op.state = "review_required";
-        delete op.approval;
+        op.approval = prevApprovedBinding;
         const fieldSummary =
           changedFields.length > 0 ? changedFields.join(", ") : "operation_digest";
         const note = `Operation '${op.id}' changed after approval (changed fields: ${fieldSummary}); demoted to review_required. Inspect and re-approve with \`anvil approve\`.`;
@@ -131,7 +139,38 @@ export function reconcileApprovalDigests(
         });
         demoted.push({
           operationId: op.id,
-          expectedDigest: prevBinding.digest,
+          expectedDigest: prevApprovedBinding.digest,
+          currentDigest,
+          changedFields,
+        });
+      }
+      continue;
+    }
+
+    // If an earlier compile already demoted this operation and retained its
+    // reviewed baseline, preserve that baseline across subsequent compiles so
+    // adding `state: approved` to the manifest later cannot bypass review.
+    if (op.state !== "blocked" && prevReviewedBinding && !manifestExplicitlyNonApproved(op)) {
+      const currentDigest = operationDigest(op);
+      if (prevReviewedBinding.digest !== currentDigest) {
+        op.state = "review_required";
+        op.approval = prevReviewedBinding;
+        const changedFields = diffOperationDigestFields(op, {
+          fieldDigests: prevReviewedBinding.fields,
+        });
+        const fieldSummary =
+          changedFields.length > 0 ? changedFields.join(", ") : "operation_digest";
+        const note = `Operation '${op.id}' changed after approval (changed fields: ${fieldSummary}); demoted to review_required. Inspect and re-approve with \`anvil approve\`.`;
+        if (!op.reviewNotes.includes(note)) op.reviewNotes.push(note);
+        air.diagnostics.push({
+          level: "warning",
+          code: "approval/digest_mismatch",
+          message: note,
+          operationId: op.id,
+        });
+        demoted.push({
+          operationId: op.id,
+          expectedDigest: prevReviewedBinding.digest,
           currentDigest,
           changedFields,
         });

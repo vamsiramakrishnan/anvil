@@ -2455,11 +2455,31 @@
       ]
     },
     {
+      "id": "air/operation-digest-includes-query-policy",
+      "file": "packages/air/src/operation-digest.ts",
+      "control": "operationDigestPayload includes enforced queryPolicy fields. Drop queryPolicy and widening or removing query_policy.allowed_tables leaves operation_digest unchanged.",
+      "find": "    queryPolicy: normalizedQueryPolicy(op),",
+      "replace": "    // mutant: queryPolicy omitted",
+      "tests": [
+        "packages/air/src/operation-digest.vectors.test.ts"
+      ]
+    },
+    {
       "id": "compiler/approval-digest-mismatch-demotes",
       "file": "packages/compiler/src/approval-digest.ts",
       "control": "reconcileApprovalDigests compares binding.digest against operationDigest(op) and demotes mismatched approved operations to review_required. Force the comparison true and mutated approved operations stay approved.",
       "find": "      if (binding.digest === currentDigest) {",
       "replace": "      if (true || binding.digest === currentDigest) {",
+      "tests": [
+        "packages/generators/src/approval-digest.test.ts"
+      ]
+    },
+    {
+      "id": "compiler/approval-digest-persists-demotion",
+      "file": "packages/compiler/src/approval-digest.ts",
+      "control": "reconcileApprovalDigests preserves the reviewed baseline across repeated recompiles even after a prior demotion to review_required. Restrict prevReviewedBinding to prevOp.state === approved and a second compile treats a demoted manifest-approved operation as a legacy approval.",
+      "find": "    const prevReviewedBinding = prevOp?.approval;",
+      "replace": "    const prevReviewedBinding = prevOp?.state === \"approved\" ? prevOp.approval : undefined;",
       "tests": [
         "packages/generators/src/approval-digest.test.ts"
       ]

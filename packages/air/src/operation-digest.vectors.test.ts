@@ -78,6 +78,26 @@ describe("operation_digest v1 golden vectors (ADR-0032)", () => {
         ...op,
         output: { ...op.output, description: "Updated output description." },
       }),
+      queryPolicy: (op) => ({
+        ...op,
+        queryPolicy: {
+          queryParam: "sql",
+          dialect: "ansi",
+          allowedStatements: ["select"],
+          singleStatementOnly: true,
+          forbidComments: true,
+          allowedTables: ["orders"],
+        },
+      }),
+      queryTemplate: (op) => ({
+        ...op,
+        queryTemplate: {
+          baseOperationId: "db.query.run",
+          template: "SELECT id FROM orders WHERE id = {id}",
+          targetParam: "sql",
+          dialect: "ansi",
+        },
+      }),
       "mcp.toolName": (op) => ({ ...op, mcp: { toolName: "payments_issue_refund" } }),
       "cli.command": (op) => ({ ...op, cli: { ...op.cli, command: "payments refund issue" } }),
       "cli.aliases": (op) => ({
@@ -102,6 +122,47 @@ describe("operation_digest v1 golden vectors (ADR-0032)", () => {
       expect(diffOperationDigestFields(mutated, { previousOperation: base })).toEqual([field]);
       expect(diffOperationDigestFields(mutated, { fieldDigests: binding.fields })).toEqual([field]);
     }
+  });
+
+  it("changes digest when queryPolicy.allowedTables widens or is removed, while ignoring posture prose", () => {
+    const queryVector = VECTORS.operations.find((v) => v.name === "query_passthrough_guarded");
+    expect(queryVector).toBeDefined();
+    const base = Operation.parse(queryVector?.operation);
+    const binding = buildOperationApprovalBinding(base);
+
+    const widened = Operation.parse({
+      ...base,
+      queryPolicy: {
+        ...base.queryPolicy,
+        allowedTables: ["orders", "secrets"],
+      },
+    });
+    expect(operationDigest(widened)).not.toBe(binding.digest);
+    expect(diffOperationDigestFields(widened, { previousOperation: base })).toEqual([
+      "queryPolicy",
+    ]);
+
+    const { allowedTables: _removed, ...withoutAllowlist } = base.queryPolicy as NonNullable<
+      Operation["queryPolicy"]
+    >;
+    const unrestricted = Operation.parse({
+      ...base,
+      queryPolicy: withoutAllowlist,
+    });
+    expect(operationDigest(unrestricted)).not.toBe(binding.digest);
+    expect(diffOperationDigestFields(unrestricted, { fieldDigests: binding.fields })).toEqual([
+      "queryPolicy",
+    ]);
+
+    const postureEdited = Operation.parse({
+      ...base,
+      queryPolicy: {
+        ...base.queryPolicy,
+        posture: "Updated human rationale prose only.",
+      },
+    });
+    expect(operationDigest(postureEdited)).toBe(binding.digest);
+    expect(diffOperationDigestFields(postureEdited, { previousOperation: base })).toEqual([]);
   });
 
   it("ignores approval bookkeeping and non-contract metadata fields", () => {

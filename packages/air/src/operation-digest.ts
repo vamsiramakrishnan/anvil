@@ -17,6 +17,8 @@ export const OPERATION_DIGEST_FIELDS = [
   "auth",
   "input",
   "output",
+  "queryPolicy",
+  "queryTemplate",
   "mcp.toolName",
   "cli.command",
   "cli.aliases",
@@ -26,6 +28,36 @@ export const OPERATION_DIGEST_FIELDS = [
 ] as const;
 
 export type OperationDigestField = (typeof OPERATION_DIGEST_FIELDS)[number];
+
+/**
+ * Enforced runtime fields of `Operation.queryPolicy` (excluding non-enforced
+ * review-gate `posture` prose). Absent policy hashes as `null`.
+ */
+function normalizedQueryPolicy(op: Operation): Record<string, unknown> | null {
+  const qp = op.queryPolicy;
+  if (!qp) return null;
+  return {
+    queryParam: qp.queryParam,
+    dialect: qp.dialect,
+    allowedStatements: qp.allowedStatements,
+    singleStatementOnly: qp.singleStatementOnly,
+    forbidComments: qp.forbidComments,
+    ...(qp.maxRows !== undefined ? { maxRows: qp.maxRows } : {}),
+    ...(qp.allowedTables !== undefined ? { allowedTables: qp.allowedTables } : {}),
+  };
+}
+
+/** Enforced runtime fields of `Operation.queryTemplate`. Absent template hashes as `null`. */
+function normalizedQueryTemplate(op: Operation): Record<string, unknown> | null {
+  const qt = op.queryTemplate;
+  if (!qt) return null;
+  return {
+    baseOperationId: qt.baseOperationId,
+    template: qt.template,
+    targetParam: qt.targetParam,
+    dialect: qt.dialect,
+  };
+}
 
 /**
  * Canonical reviewed-contract projection of an Operation for `operation_digest`
@@ -43,6 +75,8 @@ export function operationDigestPayload(operation: Operation): Record<string, unk
     auth: op.auth,
     input: op.input,
     output: op.output,
+    queryPolicy: normalizedQueryPolicy(op),
+    queryTemplate: normalizedQueryTemplate(op),
     mcp: { toolName: op.mcp.toolName },
     cli: { command: op.cli.command, aliases: op.cli.aliases },
     displayName: op.displayName,
@@ -75,6 +109,10 @@ function fieldValueOf(op: Operation, field: OperationDigestField): unknown {
       return op.input;
     case "output":
       return op.output;
+    case "queryPolicy":
+      return normalizedQueryPolicy(op);
+    case "queryTemplate":
+      return normalizedQueryTemplate(op);
     case "mcp.toolName":
       return op.mcp.toolName;
     case "cli.command":

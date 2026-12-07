@@ -26,6 +26,8 @@ This ADR introduces `operation_digest` v1 to bind every operation approval to a 
   "auth": "<Operation.auth>",
   "input": "<Operation.input>",
   "output": "<Operation.output>",
+  "queryPolicy": "<enforced fields of Operation.queryPolicy or null>",
+  "queryTemplate": "<enforced fields of Operation.queryTemplate or null>",
   "mcp": { "toolName": "<Operation.mcp.toolName>" },
   "cli": {
     "command": "<Operation.cli.command>",
@@ -50,6 +52,8 @@ Before hashing, the operation is normalized through the `Operation` Zod schema (
 | Auth | `auth` | `type`, `scopes`, `principal`, `secretSource`, `credentialProfile`, `location`, `paramName`, `scheme`, `provider`, `tls`. |
 | Input schema | `input` | `params`, `body`, `schema` (including parameter and body field schemas and descriptions). |
 | Output schema | `output` | `schemaRef`, `schema`, `description`, `successStatuses`, `headers`, `agentProjection`. |
+| Query policy | `queryPolicy` | Runtime-enforced grammar policy fields (`queryParam`, `dialect`, `allowedStatements`, `singleStatementOnly`, `forbidComments`, `maxRows`, `allowedTables`; non-enforced `posture` prose excluded), or `null` when absent. |
+| Query template | `queryTemplate` | Runtime-enforced derived query template fields (`baseOperationId`, `template`, `targetParam`, `dialect`), or `null` when absent. |
 | MCP tool name | `mcp.toolName` | Served MCP tool identifier. |
 | CLI command | `cli.command` | Served CLI command path. |
 | CLI aliases | `cli.aliases` | Served CLI command aliases. |
@@ -83,7 +87,7 @@ The digest is stored in two places, both optional so existing bundles and logs r
 Whenever an `AirDocument` is compiled (`compileSource` / `compileBundle`) or reprojected (`stageReprojection` / `reprojectBundleAtomically` in `packages/generators/src/bundle-reproject.ts`), Anvil reconciles every approved operation's digest against `operationDigest(op)`:
 
 - **Matched digest:** An unchanged recompile or reprojection preserves `state: "approved"` and carries the `approval` binding forward.
-- **Mismatched digest:** The operation is demoted to `state: "review_required"`, its stale `approval` binding is cleared, and a warning diagnostic with code `approval/digest_mismatch` is emitted naming every changed property path from the table above.
+- **Mismatched digest:** The operation is demoted to `state: "review_required"`, retains the prior reviewed `approval` baseline (so repeated recompiles against a manifest declaring `state: approved` continue to detect the mismatch rather than falling back to a legacy approval), and emits a warning diagnostic with code `approval/digest_mismatch` naming every changed property path from the table above.
 - **No tightening exception in v1:** Any change to any digested field demotes the operation. Determining whether a semantic edit strictly tightens safety is deferred to a future version.
 
 ### 4. Legacy approvals and `anvil approve --adopt`
