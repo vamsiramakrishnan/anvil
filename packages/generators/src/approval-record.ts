@@ -1,5 +1,5 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   APPROVAL_RECORD_FILE,
   ApprovalRecord,
@@ -7,6 +7,12 @@ import {
   type ApprovalRecordSubject,
   UNRECORDED_REVIEWER,
 } from "@anvil/air";
+import {
+  appendDurable,
+  type JsonlReadResult,
+  readJsonlDurable,
+  writeFileAtomic,
+} from "@anvil/air/fs";
 
 /**
  * The approval record: an append-only log of every decision that changed a
@@ -94,49 +100,63 @@ export function stageApprovalRecord(
   stageDir: string,
   record: ApprovalRecord,
 ): void {
-  const prior = existsSync(join(bundleDir, APPROVAL_RECORD_FILE))
-    ? readFileSync(join(bundleDir, APPROVAL_RECORD_FILE), "utf8")
-    : "";
+  const priorPath = join(bundleDir, APPROVAL_RECORD_FILE);
+  const priorState = readApprovalLog(bundleDir);
+  if (priorState.status === "torn_final_line") {
+    throw new Error(
+      `${APPROVAL_RECORD_FILE}:${priorState.tornFinalLine.lineNumber} has a torn final line; recover via readApprovalLog before staging another decision`,
+    );
+  }
+  const prior = existsSync(priorPath) ? readFileSync(priorPath, "utf8") : "";
   const path = join(stageDir, APPROVAL_RECORD_FILE);
-  mkdirSync(dirname(path), { recursive: true });
   const head = prior.length === 0 || prior.endsWith("\n") ? prior : `${prior}\n`;
-  writeFileSync(path, `${head}${JSON.stringify(ApprovalRecord.parse(record))}\n`, "utf8");
+  writeFileAtomic(path, `${head}${JSON.stringify(ApprovalRecord.parse(record))}\n`);
 }
 
+/** Append one record durably with fsync; returns the log's path. Creates `.anvil/` on first use. */
 export function appendApprovalRecord(bundleDir: string, record: ApprovalRecord): string {
   const path = join(bundleDir, APPROVAL_RECORD_FILE);
-  mkdirSync(dirname(path), { recursive: true });
-  appendFileSync(path, `${JSON.stringify(ApprovalRecord.parse(record))}\n`, "utf8");
+  appendDurable(path, `${JSON.stringify(ApprovalRecord.parse(record))}\n`);
   return path;
 }
 
-/** Every record in the log, oldest first. A malformed line is an error, not a skipped entry. */
+export type ApprovalLogReadResult = JsonlReadResult<ApprovalRecord>;
+
+function parseApprovalRecordLine(raw: unknown, lineNumber: number): ApprovalRecord {
+  const parsed = ApprovalRecord.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error(
+      `${APPROVAL_RECORD_FILE}:${lineNumber} is not an approval record: ${parsed.error.issues
+        .map((issue) => `${issue.path.join(".") || "<root>"}: ${issue.message}`)
+        .join("; ")}`,
+    );
+  }
+  return parsed.data;
+}
+
+/**
+ * Read the approval log and surface a torn final line (unterminated last line
+ * left by a mid-append crash) as `{ status: "torn_final_line", records, tornFinalLine }`
+ * instead of silently dropping it. Any malformed interior or newline-terminated
+ * line throws immediately.
+ */
+export function readApprovalLog(bundleDir: string): ApprovalLogReadResult {
+  return readJsonlDurable(
+    join(bundleDir, APPROVAL_RECORD_FILE),
+    parseApprovalRecordLine,
+    APPROVAL_RECORD_FILE,
+  );
+}
+
+/** Every record in the log, oldest first. Malformed or torn lines are errors, not skipped entries. */
 export function readApprovalRecords(bundleDir: string): ApprovalRecord[] {
-  const path = join(bundleDir, APPROVAL_RECORD_FILE);
-  if (!existsSync(path)) return [];
-  const lines = readFileSync(path, "utf8").split("\n");
-  const records: ApprovalRecord[] = [];
-  lines.forEach((line, index) => {
-    if (line.trim().length === 0) return;
-    let raw: unknown;
-    try {
-      raw = JSON.parse(line);
-    } catch (error) {
-      throw new Error(
-        `${APPROVAL_RECORD_FILE}:${index + 1} is not valid JSON: ${(error as Error).message}`,
-      );
-    }
-    const parsed = ApprovalRecord.safeParse(raw);
-    if (!parsed.success) {
-      throw new Error(
-        `${APPROVAL_RECORD_FILE}:${index + 1} is not an approval record: ${parsed.error.issues
-          .map((issue) => `${issue.path.join(".") || "<root>"}: ${issue.message}`)
-          .join("; ")}`,
-      );
-    }
-    records.push(parsed.data);
-  });
-  return records;
+  const result = readApprovalLog(bundleDir);
+  if (result.status === "torn_final_line") {
+    throw new Error(
+      `${APPROVAL_RECORD_FILE}:${result.tornFinalLine.lineNumber} has a torn final line (recoverable via readApprovalLog): ${result.tornFinalLine.error}`,
+    );
+  }
+  return result.records;
 }
 
 /** One line for `anvil inspect`: how many decisions the log holds and who made the last. */

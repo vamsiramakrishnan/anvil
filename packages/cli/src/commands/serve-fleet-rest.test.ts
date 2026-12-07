@@ -68,7 +68,7 @@ beforeAll(async () => {
   const probe = await startFleetHttp(workspace, {
     host: "127.0.0.1",
     port: 0,
-    env: { ANVIL_ALLOWED_HOSTS: "127.0.0.1" },
+    env: { ANVIL_ALLOWED_HOSTS: "127.0.0.1", ANVIL_OTEL_EXPORTER: "stdout" },
     io: bufferIO(),
   });
   if (!probe.ok) throw new Error(probe.message);
@@ -85,6 +85,7 @@ beforeAll(async () => {
     ANVIL_VAULT_DIR: join(root, "vault"),
     ANVIL_AUDIT_FILE: auditFile,
     ANVIL_ALLOWED_HOSTS: "127.0.0.1",
+    ANVIL_OTEL_EXPORTER: "stdout",
   };
   gatewayIo = bufferIO();
   const started = await startFleetHttp(workspace, {

@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { AirDocument } from "@anvil/air";
 import type { Deficiency } from "../deficiency.js";
 import type { Refinement } from "../model.js";
@@ -29,6 +27,7 @@ import {
   type ValidationReport,
 } from "./model.js";
 import { detectConflicts, readEvidence, readProposal } from "./proposal.js";
+import { readOptionalJson } from "./store.js";
 
 /**
  * The **case-backed investigation harness**: the design's answer to "give Claude
@@ -73,11 +72,6 @@ export function caseExecutor(options: CaseHarnessOptions): SkillExecutor {
 /* Reading a completed case                                                   */
 /* -------------------------------------------------------------------------- */
 
-function readJsonIf<T>(dir: string, rel: string): T | undefined {
-  const full = join(dir, rel);
-  return existsSync(full) ? (JSON.parse(readFileSync(full, "utf8")) as T) : undefined;
-}
-
 /**
  * Assemble the structured `InvestigationResult` from a completed case directory —
  * the boundary between the untrusted `output/` an executor wrote and the typed
@@ -88,15 +82,15 @@ function readJsonIf<T>(dir: string, rel: string): T | undefined {
 export function readInvestigation(dir: string): InvestigationResult {
   const proposalDoc = readProposal(dir);
   const evidence = readEvidence(dir);
-  const claimSet = readJsonIf<ClaimSet>(dir, CASE_OUTPUT.extract);
+  const claimSet = readOptionalJson<ClaimSet>(dir, CASE_OUTPUT.extract);
   const claims = claimSet ? parseClaimSet(claimSet).claims : [];
-  const validation = readJsonIf<ValidationReport>(dir, CASE_OUTPUT.critique);
-  const experimentsDoc = readJsonIf<{ experiments: InvestigationResult["experiments"] }>(
+  const validation = readOptionalJson<ValidationReport>(dir, CASE_OUTPUT.critique);
+  const experimentsDoc = readOptionalJson<{ experiments: InvestigationResult["experiments"] }>(
     dir,
     CASE_AUX.experiments,
   );
-  const searchDoc = readJsonIf<{ searchPlan: SearchStep[] }>(dir, CASE_AUX.searchPlan);
-  const resultDoc = readJsonIf<{ status?: InvestigationStatus; summary?: string }>(
+  const searchDoc = readOptionalJson<{ searchPlan: SearchStep[] }>(dir, CASE_AUX.searchPlan);
+  const resultDoc = readOptionalJson<{ status?: InvestigationStatus; summary?: string }>(
     dir,
     CASE_AUX.result,
   );

@@ -1,0 +1,130 @@
+{
+  "$comment": [
+    "A ratchet against fixed sleeps and fixed-port test servers across **/*.test.ts and **/*.test.tsx.",
+    "New tests must use `waitUntil` from `@anvil/test-support` (or event-driven waits) and ephemeral",
+    "ports (`.listen(0)` or `.listen()`). Existing occurrences are recorded here so counts only fall.",
+    "",
+    "Enforced by packages/cli/src/test-hygiene.test.ts:",
+    "  - no recorded file may increase its fixedSleeps or fixedPortListens count;",
+    "  - no unrecorded test file may appear with a non-zero count;",
+    "  - improvements must be banked by lowering or removing entries here in the same change."
+  ],
+  "patterns": {
+    "fixedSleeps": "\\bsetTimeout\\s*\\(|\\b(?:sleep|delay|pause)\\s*\\(|timers\\/promises",
+    "fixedPortListens": "\\.listen\\s*\\(\\s*(?:\\{\\s*[^}]*\\bport\\s*:\\s*)?['\"]?[1-9]\\d*\\b"
+  },
+  "files": {
+    "packages/cli/src/cmd-legacy-bridge-serve.test.ts": {
+      "fixedSleeps": 1,
+      "fixedPortListens": 0
+    },
+    "packages/cli/src/commands/auth.test.ts": {
+      "fixedSleeps": 1,
+      "fixedPortListens": 0
+    },
+    "packages/cli/src/commands/fleet-disconnect.test.ts": {
+      "fixedSleeps": 1,
+      "fixedPortListens": 0
+    },
+    "packages/cli/src/commands/serve-fleet-http.cloudrun.test.ts": {
+      "fixedSleeps": 2,
+      "fixedPortListens": 0
+    },
+    "packages/cli/src/commands/serve-fleet-http.test.ts": {
+      "fixedSleeps": 1,
+      "fixedPortListens": 0
+    },
+    "packages/cli/src/commands/serve-fleet-stdio.test.ts": {
+      "fixedSleeps": 1,
+      "fixedPortListens": 0
+    },
+    "packages/cli/src/commands/serve.test.ts": {
+      "fixedSleeps": 1,
+      "fixedPortListens": 0
+    },
+    "packages/console/src/server/security.test.ts": {
+      "fixedSleeps": 1,
+      "fixedPortListens": 0
+    },
+    "packages/generators/src/generators.test.ts": {
+      "fixedSleeps": 2,
+      "fixedPortListens": 0
+    },
+    "packages/generators/src/mock-server.test.ts": {
+      "fixedSleeps": 3,
+      "fixedPortListens": 0
+    },
+    "packages/harness/src/business/serving.test.ts": {
+      "fixedSleeps": 2,
+      "fixedPortListens": 0
+    },
+    "packages/harness/src/enterprise-oauth-served.test.ts": {
+      "fixedSleeps": 1,
+      "fixedPortListens": 0
+    },
+    "packages/harness/src/fuzz/payment-fixture.test.ts": {
+      "fixedSleeps": 1,
+      "fixedPortListens": 0
+    },
+    "packages/harness/src/live.test.ts": {
+      "fixedSleeps": 2,
+      "fixedPortListens": 0
+    },
+    "packages/harness/src/runtime-extensions.test.ts": {
+      "fixedSleeps": 1,
+      "fixedPortListens": 0
+    },
+    "packages/harness/src/runtime-limits.test.ts": {
+      "fixedSleeps": 1,
+      "fixedPortListens": 0
+    },
+    "packages/harness/src/served-loopback-guard.test.ts": {
+      "fixedSleeps": 2,
+      "fixedPortListens": 0
+    },
+    "packages/harness/src/served-malformed-target.test.ts": {
+      "fixedSleeps": 2,
+      "fixedPortListens": 0
+    },
+    "packages/legacy-bridge/src/broker-double.test.ts": {
+      "fixedSleeps": 1,
+      "fixedPortListens": 0
+    },
+    "packages/legacy-bridge/src/facade.test.ts": {
+      "fixedSleeps": 2,
+      "fixedPortListens": 0
+    },
+    "packages/legacy-bridge/src/stomp-client.socket.test.ts": {
+      "fixedSleeps": 5,
+      "fixedPortListens": 0
+    },
+    "packages/mcp-runtime/src/request-guard.test.ts": {
+      "fixedSleeps": 2,
+      "fixedPortListens": 0
+    },
+    "packages/mcp-runtime/src/server.cancellation.test.ts": {
+      "fixedSleeps": 1,
+      "fixedPortListens": 0
+    },
+    "packages/refinement/src/case/driver.test.ts": {
+      "fixedSleeps": 2,
+      "fixedPortListens": 0
+    },
+    "packages/runtime/src/cancellation.test.ts": {
+      "fixedSleeps": 1,
+      "fixedPortListens": 0
+    },
+    "packages/runtime/src/inbound-identity.test.ts": {
+      "fixedSleeps": 2,
+      "fixedPortListens": 0
+    },
+    "packages/runtime/src/vault-firestore.test.ts": {
+      "fixedSleeps": 1,
+      "fixedPortListens": 0
+    },
+    "packages/runtime/src/vault-lease.test.ts": {
+      "fixedSleeps": 1,
+      "fixedPortListens": 0
+    }
+  }
+}

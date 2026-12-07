@@ -1,12 +1,13 @@
 import { cpSync, existsSync, lstatSync, mkdtempSync, renameSync, rmSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import type { AirDocument } from "@anvil/air";
+import { type AirDocument, loadAirDocument, operationDigest } from "@anvil/air";
 import {
   type ApproveCapabilityOptions,
   approveCapability,
   approveOperations,
   type CapabilityBudgetCheck,
   GatewayImportReceiptView,
+  reconcileApprovalDigests,
   rejectCapability,
 } from "@anvil/compiler";
 import { loadAir, resolveAirPath } from "@anvil/refinement";
@@ -145,13 +146,14 @@ export function prepareOperationApproval(
   const requested = [...new Set(ids)];
   validateApprovals(air.operations, requested);
   assertInsideExposureProfile(air, requested);
+  reconcileApprovalDigests(air);
   const priorState = new Map(air.operations.map((op) => [op.id, op.state]));
   const pendingApproval = requested.filter((id) => priorState.get(id) !== "approved");
   if (pendingApproval.length > 0) {
     assertImmutableGatewayLineage(existingFiles, bundleDir, "Operation approval", pendingApproval);
   }
 
-  approveOperations(air, requested);
+  approveOperations(air, pendingApproval);
 
   // approveOperations() re-validates each requested operation's idempotency
   // carrier and can leave it "blocked" instead of transitioning it to
@@ -168,12 +170,19 @@ export function prepareOperationApproval(
       `Approval refused: ${stillBlocked.length} of ${requested.length} requested operation(s) remain blocked and were not approved: ${stillBlocked.join(", ")}. Resolve their blocking diagnostics (see reviewNotes) and recompile before approving again.`,
     );
   }
-  const subjects = pendingApproval.map((id) => ({
-    kind: "operation" as const,
-    id,
-    from: priorState.get(id) ?? "unknown",
-    to: air.operations.find((op) => op.id === id)?.state ?? "unknown",
-  }));
+  const subjects = pendingApproval.map((id) => {
+    const op = air.operations.find((candidate) => candidate.id === id);
+    const to = op?.state ?? "unknown";
+    const digest =
+      op && to === "approved" ? (op.approval?.digest ?? operationDigest(op)) : undefined;
+    return {
+      kind: "operation" as const,
+      id,
+      from: priorState.get(id) ?? "unknown",
+      to,
+      ...(digest ? { operationDigest: digest } : {}),
+    };
+  });
   return { bundleDir, existingFiles, air, requested, newlyApproved: pendingApproval, subjects };
 }
 
@@ -283,7 +292,7 @@ export function rejectCapabilityInBundle(
  * receipt; mutating receipt-bound output would turn provenance into a stale
  * after-the-fact annotation.
  */
-function assertImmutableGatewayLineage(
+export function assertImmutableGatewayLineage(
   files: Record<string, string>,
   bundleDir: string,
   action: string,
@@ -360,16 +369,28 @@ function assertImmutableGatewayLineage(
 export interface StagedReprojection {
   bundleDir: string;
   existingFiles: Record<string, string>;
+  air: AirDocument;
   generated: GeneratedBundle;
   projectionsChanged: boolean;
 }
 
+function readPreviousAirFromFiles(files: Record<string, string>): AirDocument | undefined {
+  const raw = files["air.json"];
+  if (!raw) return undefined;
+  try {
+    return loadAirDocument(JSON.parse(raw));
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Everything a reprojection decides before it touches the disk: the bundle
- * root is safe and complete, the generator inputs are recoverable, the
- * projections are regenerated from the mutated AIR, and a receipt-bound
- * gateway import refuses any change. A dry run stops here; the real thing
- * continues into the stage.
+ * root is safe and complete, the generator inputs are recoverable, approval
+ * digests are reconciled against the prior bundle (demoting drifted operations
+ * and warning on legacy approvals), the projections are regenerated from the
+ * reconciled AIR, and a receipt-bound gateway import refuses any change. A dry
+ * run stops here; the real thing continues into the stage.
  */
 export function stageReprojection(path: string, air: AirDocument): StagedReprojection {
   const bundleDir = resolve(resolveBundleDir(path));
@@ -378,15 +399,17 @@ export function stageReprojection(path: string, air: AirDocument): StagedReproje
 
   const existingFiles = readBundleDir(bundleDir);
   assertCompleteBundle(existingFiles, bundleDir);
-  const resourceOptions = readResourceOptions(existingFiles, air.service.id);
-  const generated = generateBundle(air, resourceOptions);
+  const reconciledAir = loadAirDocument(structuredClone(air));
+  reconcileApprovalDigests(reconciledAir, readPreviousAirFromFiles(existingFiles));
+  const resourceOptions = readResourceOptions(existingFiles, reconciledAir.service.id);
+  const generated = generateBundle(reconciledAir, resourceOptions);
   const projectionsChanged = Object.entries(generated.files).some(
     ([rel, contents]) => existingFiles[rel] !== contents,
   );
   if (projectionsChanged) {
     assertImmutableGatewayLineage(existingFiles, bundleDir, "Bundle reprojection");
   }
-  return { bundleDir, existingFiles, generated, projectionsChanged };
+  return { bundleDir, existingFiles, air: reconciledAir, generated, projectionsChanged };
 }
 
 /**
@@ -404,7 +427,13 @@ export function reprojectBundleAtomically(
   record: ApprovalRecordInput = { action: "reproject", subjects: [] },
 ): BundleReprojectionResult {
   normalizeReviewer(record.reviewer);
-  const { bundleDir, existingFiles, generated, projectionsChanged } = stageReprojection(path, air);
+  const {
+    bundleDir,
+    existingFiles,
+    air: reconciledAir,
+    generated,
+    projectionsChanged,
+  } = stageReprojection(path, air);
   const before = bundleHash(existingFiles);
 
   const stageDir = makeHiddenSibling(bundleDir, "reproject-stage");
@@ -422,7 +451,7 @@ export function reprojectBundleAtomically(
     // that case first. Reprojection here is therefore never gateway-lineage
     // stale by intent — verifyStagedBundle enforces the gateway-lineage-current
     // contract check like every other contract check.
-    const stagedFiles = verifyStagedBundle(stageDir, generated.files, air, false);
+    const stagedFiles = verifyStagedBundle(stageDir, generated.files, reconciledAir, false);
     committed = commitStagedBundle(bundleDir, stageDir, deps, {
       before,
       after: bundleHash(stagedFiles),
@@ -545,7 +574,7 @@ export function assertCompleteBundle(files: Record<string, string>, bundleDir: s
   }
 }
 
-function validateApprovals(
+export function validateApprovals(
   operations: Array<{ id: string; state: string }>,
   requested: string[],
 ): void {
@@ -569,7 +598,7 @@ function validateApprovals(
  * operations; one compiled with `unexposed: compile` still carries the rest,
  * and approving one of those would widen the surface past what was reviewed.
  */
-function assertInsideExposureProfile(air: AirDocument, requested: readonly string[]): void {
+export function assertInsideExposureProfile(air: AirDocument, requested: readonly string[]): void {
   const profile = air.service.source.profile;
   if (!profile) return;
   const exposed = new Set(profile.exposedOperations);

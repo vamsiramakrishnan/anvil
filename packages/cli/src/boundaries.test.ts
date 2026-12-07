@@ -138,6 +138,7 @@ const ALLOWED_EDGES: Record<string, readonly string[]> = {
   air: [],
   grammar: [],
   fuzz: [],
+  "test-support": [],
   // Design tokens: two dependency-free .mjs modules and the CSS generated from
   // them. Imports nothing — a colour source that could reach any other package
   // would be a colour source that can drift with it.

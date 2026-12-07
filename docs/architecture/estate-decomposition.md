@@ -118,6 +118,7 @@ differential (`node tools/corpus/run.mjs estates`) gates every one.
    with a fixture elaborate enough to hit one branch. Coverage was a function of
    module size rather than of risk.
 
+   <!-- dated: 2026-09-20 -->
    That inverts the "characterise first" rule for this subsystem: extraction is
    what makes characterisation possible, so it has to come first. The move was
    mechanical (the code already had no `CliIO` and already returned a
@@ -126,6 +127,7 @@ differential (`node tools/corpus/run.mjs estates`) gates every one.
    immediately, and four mutants — removing the unmanaged-output refusal, the
    identity-collision check, the rollback, and the backup-cleanup warning — each
    turn it red.
+   <!-- /dated -->
 
    Result: estate.ts 3,327 → 2,775.
 

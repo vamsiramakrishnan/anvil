@@ -38,7 +38,11 @@ driving Anvil. It is generated from the command registry. Regenerate it with
 - `examples/payments` — the reference spec + manifest.
 
 Install with `pnpm install`; it also installs the pre-push hook
-(`.githooks/pre-push`), which lints the changed files and typechecks the
-packages they touch before every push. Run `pnpm build`, `pnpm typecheck`, and `pnpm test`
-for implementation changes. For documentation changes, run the docs content
-check and production site build. Do not log or echo credentials.
+(`.githooks/pre-push`), which lints the changed files, runs `pnpm lint:prose`
+when Markdown or docs files change, and typechecks the packages they touch
+before every push. Run `pnpm build`, `pnpm typecheck`, and `pnpm test`
+for implementation changes. For documentation changes, run `pnpm docs:check`,
+`pnpm lint:prose` (ratcheted against `docs/architecture/prose-lint-baseline.json`;
+run `pnpm lint:prose -- --update` after removing findings to bank lower counts,
+as `--update` never raises counts), and the production site build. Do not log or
+echo credentials.

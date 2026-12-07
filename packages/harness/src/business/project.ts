@@ -1,19 +1,7 @@
-import { randomUUID } from "node:crypto";
-import {
-  closeSync,
-  existsSync,
-  fsyncSync,
-  lstatSync,
-  mkdirSync,
-  openSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { type BusinessPlan, BusinessProject, hashCanonical } from "@anvil/air";
+import { writeFileAtomic } from "@anvil/air/fs";
 import { compileBusiness } from "@anvil/compiler";
 import { generateBundle, writeBundle } from "@anvil/generators";
 import { businessImpact } from "./impact.js";
@@ -48,26 +36,7 @@ export function projectDirectory(root: string, id: string): string {
   return businessProjectPath(root, ".anvil", "projects", id);
 }
 export function atomicBusinessJson(path: string, value: unknown): void {
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  const temporary = `${path}.${randomUUID()}.tmp`;
-  const fd = openSync(temporary, "wx", 0o600);
-  try {
-    writeFileSync(fd, `${JSON.stringify(value, null, 2)}\n`);
-    fsyncSync(fd);
-  } finally {
-    closeSync(fd);
-  }
-  try {
-    renameSync(temporary, path);
-    const directory = openSync(dirname(path), "r");
-    try {
-      fsyncSync(directory);
-    } finally {
-      closeSync(directory);
-    }
-  } finally {
-    rmSync(temporary, { force: true });
-  }
+  writeFileAtomic(path, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600, dirMode: 0o700 });
 }
 export function validateBusinessProject(raw: unknown): ProjectRevision & { plan: BusinessPlan } {
   const project = BusinessProject.parse(raw);

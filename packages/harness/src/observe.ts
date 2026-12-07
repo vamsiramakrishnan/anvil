@@ -460,6 +460,7 @@ export async function runObserve(
             // explicit allowlist is configured, so setting one here would only
             // be a second place to get it wrong.
             ANVIL_BASE_URL: config.baseUrl,
+            ANVIL_OTEL_EXPORTER: "stdout",
             ...config.env,
           },
         },

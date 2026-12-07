@@ -47,6 +47,9 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Lint prose
+        run: pnpm lint:prose
+
       - name: Check dead code
         run: pnpm deadcode
 

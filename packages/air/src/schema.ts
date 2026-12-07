@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AgentProjection } from "./agent-projection.js";
+import { OperationApprovalBinding } from "./approval-record.js";
 import { authMechanicsIssues, TlsClientMaterialRefs } from "./auth-mechanics.js";
 import { BusinessSurface } from "./business-contract.js";
 import { EffectContractShape } from "./effect-schema.js";
@@ -25,11 +26,14 @@ import {
   RiskLevel,
   SecretSource,
   SourceKind,
+  SQL_DIALECTS,
 } from "./enums.js";
 import { ErrorSpec } from "./error-spec.js";
 import { Pagination } from "./pagination.js";
 import { ExposureProfileRecord } from "./profile-record.js";
 import { ServiceIcon, ServiceId } from "./service-id.js";
+
+export { SQL_DIALECTS };
 
 /**
  * A JSON Schema fragment, carried through AIR verbatim. Anvil does not
@@ -1005,23 +1009,6 @@ export type DisclosureCost = z.infer<typeof DisclosureCost>;
 /* -------------------------------------------------------------------------- */
 
 /**
- * SQL dialects an operation may declare for a query template or policy. The
- * portable trio (`ansi`/`postgres`/`mysql`) plus the named warehouses the
- * authoring-time analyzer parses against their real grammar. At runtime each
- * collapses to a lexical family (see `@anvil/grammar`'s `lexicalFamily`); the
- * deployed tokenizer never carries warehouse-specific rules.
- */
-export const SQL_DIALECTS = [
-  "ansi",
-  "postgres",
-  "mysql",
-  "bigquery",
-  "snowflake",
-  "redshift",
-  "databricks",
-] as const;
-
-/**
  * What makes a subscription a *call*.
  *
  * A stream has no natural end, and everything in Anvil's safety core assumes
@@ -1141,6 +1128,8 @@ export const Operation = z.object({
   skill: z.object({ intentExamples: z.array(z.string()).default([]) }),
   /** Approval lifecycle state. Only `approved` is exposed by default. */
   state: OperationState.default("generated"),
+  /** Optional `operation_digest` v1 binding of what was reviewed (ADR-0032). */
+  approval: OperationApprovalBinding.optional(),
   /** Human/validator notes explaining a non-approved state. */
   reviewNotes: z.array(z.string()).default([]),
   evidence: Evidence.default({ claims: [] }),

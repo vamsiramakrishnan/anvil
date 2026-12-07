@@ -28,6 +28,11 @@ if [ -n "$lintable" ]; then
     pnpm exec biome check $lintable
 fi
 
+prose_changed=$(printf '%s\n' "$changed" | grep -E '^(README\.md|docs/|apps/docs/src/content/docs/)|\.mdx?$' || true)
+if [ -n "$prose_changed" ]; then
+    pnpm lint:prose
+fi
+
 # turbo's `[ref]` filter selects the packages with changes since the ref (not
 # their dependents: a change to packages/air would otherwise typecheck the
 # whole workspace, which is CI's job); `^build` in turbo.json builds their

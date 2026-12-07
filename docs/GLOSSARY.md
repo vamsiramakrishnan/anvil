@@ -25,8 +25,13 @@ operation moves through `generated` → `review_required` → `approved` (with
 `deprecated` and `blocked` off to the side), and only approved operations are
 compiled into the catalog and served to agents.
 
-`anvil approve` grants the approved state after you inspect the operation. The
-standing rule: never approve an operation you have not inspected.
+`anvil approve` grants the approved state after you inspect the operation and
+records its `operation_digest` v1 (ADR-0032). If a digested field changes later,
+recompilation or reprojection demotes the operation back to `review_required`.
+Legacy approvals without a digest keep running with an
+`approval/legacy_missing_digest` warning until reviewed and stamped with
+`anvil approve --adopt <bundle> <operation-id...>`. The standing rule: never
+approve an operation you have not inspected.
 
 ## Bundle
 

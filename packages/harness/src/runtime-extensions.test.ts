@@ -165,8 +165,9 @@ describe("runtime extensions on the deployed Cloud Run artifact", () => {
       'anvil_policy_denied_total{operation="payments.refunds.create"} 1',
     );
     expect(exposition).toContain('outcome="error",error_code="policy_denied"} 1');
-    // …and the JSON shape every existing probe reads is unchanged.
-    expect(await (await fetch(`${base}/metrics`)).json()).toEqual({ records: 1 });
+    expect(exposition).toContain("anvil_execution_records_dropped_total 0");
+    // …and the JSON shape exposes both total records and drops.
+    expect(await (await fetch(`${base}/metrics`)).json()).toEqual({ records: 1, dropped: 0 });
 
     // One structured record line on stdout, with the hook's decision and no secret.
     const line = stdout()

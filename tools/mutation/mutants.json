@@ -2350,6 +2350,169 @@
       "tests": [
         "packages/runtime/src/vendor-stand-ins.test.ts"
       ]
+    },
+    {
+      "id": "air/hash-canonical-key-order",
+      "file": "packages/air/src/hash.ts",
+      "control": "hashCanonical sorts non-index object keys lexicographically so stored contract and operation digests remain stable across property orderings. Reverse key sorting and every multi-key canonical hash silently drifts.",
+      "find": "  named.sort();",
+      "replace": "  named.sort().reverse();",
+      "tests": [
+        "packages/air/src/hash.vectors.test.ts"
+      ]
+    },
+    {
+      "id": "air/write-file-atomic-fsyncs-temp",
+      "file": "packages/air/src/fs.ts",
+      "control": "writeFileAtomic flushes the temporary file descriptor with fsyncSync before renaming it into place. Skip the fsync and a crash right after rename can leave a zero-length or partial target file.",
+      "find": "      ops.fsyncSync(fd); // sync temp file before rename",
+      "replace": "      /* fsync omitted */",
+      "tests": [
+        "packages/air/src/fs.test.ts"
+      ]
+    },
+    {
+      "id": "air/append-durable-fsyncs-fd",
+      "file": "packages/air/src/fs.ts",
+      "control": "appendDurable flushes appended bytes to disk via fsyncSync before returning. Drop the fsync and committed approval, audit, or spool records can vanish from the page cache on a crash.",
+      "find": "    if (fsync) ops.fsyncSync(fd); // sync appended bytes",
+      "replace": "    if (false && fsync) ops.fsyncSync(fd); // sync appended bytes",
+      "tests": [
+        "packages/air/src/fs.test.ts"
+      ]
+    },
+    {
+      "id": "air/read-jsonl-durable-rejects-interior-corruption",
+      "file": "packages/air/src/fs.ts",
+      "control": "readJsonlDurable only reports an unterminated final line as torn_final_line and always throws on malformed interior lines. Treat every line as a torn candidate and corrupt interior approval records stop failing.",
+      "find": "    const isTornCandidate = index === lastNonEmptyIndex && !endedWithNewline;",
+      "replace": "    const isTornCandidate = true;",
+      "tests": [
+        "packages/air/src/fs.test.ts",
+        "packages/generators/src/approval-record.durable.test.ts"
+      ]
+    },
+    {
+      "id": "runtime/in-memory-observer-bounds-ring",
+      "file": "packages/runtime/src/observer-memory.ts",
+      "control": "InMemoryObserver bounds retained records to capacity and counts evictions in dropped. Skip eviction and records grow without bound while dropped stays zero.",
+      "find": "    if (this.size < this.capacity) {",
+      "replace": "    if (this.size < Number.POSITIVE_INFINITY) {",
+      "tests": [
+        "packages/runtime/src/observability.test.ts",
+        "packages/runtime/src/boot.test.ts"
+      ]
+    },
+    {
+      "id": "runtime/memory-exporter-refused-non-dev",
+      "file": "packages/runtime/src/observer-memory.ts",
+      "control": "assertMemoryExporterAllowed refuses the in-memory exporter outside dev whenever the bundle exposes an approved mutation. Bypass the guard and production servers silently boot with a bounded memory ring instead of a real exporter.",
+      "find": "  if (normalized !== \"dev\" && hasMutation) {",
+      "replace": "  if (false && normalized !== \"dev\" && hasMutation) {",
+      "tests": [
+        "packages/runtime/src/observability.test.ts",
+        "packages/runtime/src/boot.test.ts"
+      ]
+    },
+    {
+      "id": "generators/bundle-package-pin-lockstep",
+      "file": "packages/generators/src/bundle.ts",
+      "control": "Generated bundle package.json pins @anvil/* dependencies in lockstep with the workspace release version. Drift the @anvil/runtime pin and generated bundles resolve an incompatible runtime release.",
+      "find": "      \"@anvil/runtime\": \"^0.1.0\",",
+      "replace": "      \"@anvil/runtime\": \"^0.2.0\",",
+      "tests": [
+        "packages/cli/src/version-lockstep.test.ts"
+      ]
+    },
+    {
+      "id": "docs/mutant-count-check-enforces-roster",
+      "file": "apps/docs/scripts/lib/mutant-counts.mjs",
+      "control": "checkMutantCountsInMarkdown rejects any undated mutant count that disagrees with tools/mutation/mutants.json. Drop the mismatch comparison and stale counts in documentation pass docs:check silently.",
+      "find": "    if (count !== expectedCount) {",
+      "replace": "    if (false && count !== expectedCount) {",
+      "tests": [
+        "packages/cli/src/docs-mutant-counts.test.ts"
+      ]
+    },
+    {
+      "id": "docs/prose-lint-ratchet-fails-on-rise",
+      "file": "scripts/lint-writing-style.mjs",
+      "control": "lint-writing-style fails whenever any rule's finding count exceeds its ratcheted baseline. Skip the rise check and new prose regressions pass CI and pre-push silently.",
+      "find": "    if (current > allowed) {",
+      "replace": "    if (false && current > allowed) {",
+      "tests": [
+        "packages/cli/src/prose-lint.test.ts"
+      ]
+    },
+    {
+      "id": "air/operation-digest-includes-all-fields",
+      "file": "packages/air/src/operation-digest.ts",
+      "control": "operationDigestPayload hashes every safety-relevant field of Operation including confirmation. Drop confirmation from the payload and weakening a confirmation gate leaves operation_digest unchanged.",
+      "find": "    confirmation: op.confirmation,",
+      "replace": "    // mutant: confirmation omitted",
+      "tests": [
+        "packages/air/src/operation-digest.vectors.test.ts"
+      ]
+    },
+    {
+      "id": "air/operation-digest-includes-query-policy",
+      "file": "packages/air/src/operation-digest.ts",
+      "control": "operationDigestPayload includes enforced queryPolicy fields. Drop queryPolicy and widening or removing query_policy.allowed_tables leaves operation_digest unchanged.",
+      "find": "    queryPolicy: normalizedQueryPolicy(op),",
+      "replace": "    // mutant: queryPolicy omitted",
+      "tests": [
+        "packages/air/src/operation-digest.vectors.test.ts"
+      ]
+    },
+    {
+      "id": "compiler/approval-digest-mismatch-demotes",
+      "file": "packages/compiler/src/approval-digest.ts",
+      "control": "reconcileApprovalDigests compares binding.digest against operationDigest(op) and demotes mismatched approved operations to review_required. Force the comparison true and mutated approved operations stay approved.",
+      "find": "      if (binding.digest === currentDigest) {",
+      "replace": "      if (true || binding.digest === currentDigest) {",
+      "tests": [
+        "packages/generators/src/approval-digest.test.ts"
+      ]
+    },
+    {
+      "id": "compiler/approval-digest-persists-demotion",
+      "file": "packages/compiler/src/approval-digest.ts",
+      "control": "reconcileApprovalDigests preserves the reviewed baseline across repeated recompiles even after a prior demotion to review_required. Restrict prevReviewedBinding to prevOp.state === approved and a second compile treats a demoted manifest-approved operation as a legacy approval.",
+      "find": "    const prevReviewedBinding = prevOp?.approval;",
+      "replace": "    const prevReviewedBinding = prevOp?.state === \"approved\" ? prevOp.approval : undefined;",
+      "tests": [
+        "packages/generators/src/approval-digest.test.ts"
+      ]
+    },
+    {
+      "id": "generators/reproject-reconciles-approval-digests",
+      "file": "packages/generators/src/bundle-reproject.ts",
+      "control": "stageReprojection reconciles operation approval digests against the prior bundle before regenerating artifacts. Skip reconciliation and an edited approved operation is reprojected without demotion.",
+      "find": "  reconcileApprovalDigests(reconciledAir, readPreviousAirFromFiles(existingFiles));",
+      "replace": "  /* mutant: approval-digest reconciliation omitted */",
+      "tests": [
+        "packages/generators/src/approval-digest.test.ts"
+      ]
+    },
+    {
+      "id": "air/jcs-utf16-key-order",
+      "file": "packages/air/src/jcs.ts",
+      "control": "canonicalizeJcs sorts object keys strictly by UTF-16 code unit order per RFC 8785 Section 3.2.3. Skip sorting and integer-like keys follow JavaScript index-first order while U+1F600 and U+FB33 lose canonical order.",
+      "find": "    const keys = Object.keys(record).sort(compareJcsKeys);",
+      "replace": "    const keys = Object.keys(record);",
+      "tests": [
+        "packages/air/src/descriptor-digest.vectors.test.ts"
+      ]
+    },
+    {
+      "id": "air/descriptor-digest-omits-absent-fields",
+      "file": "packages/air/src/descriptor-digest.ts",
+      "control": "projectToolDescriptor omits absent optional fields instead of emitting null. Emit null for absent title and descriptor_digest v1 diverges from the contract vectors.",
+      "find": "  if (descriptor.title !== undefined) projected.title = descriptor.title;",
+      "replace": "  projected.title = descriptor.title ?? null;",
+      "tests": [
+        "packages/air/src/descriptor-digest.vectors.test.ts"
+      ]
     }
   ]
 }

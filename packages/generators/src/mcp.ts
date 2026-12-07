@@ -49,6 +49,7 @@ const resources = JSON.parse(
 const boot = await bootRuntimeFromEnv({
   serviceId: air.service.id,
   serviceVersion: air.service.version,
+  operations: air.operations,
   recordWrite: (line) => process.stderr.write(\`\${line}\\n\`),
 });
 const config = boot.config;
@@ -135,6 +136,7 @@ const resources = JSON.parse(
 const boot = await bootRuntimeFromEnv({
   serviceId: air.service.id,
   serviceVersion: air.service.version,
+  operations: air.operations,
 });
 const config = boot.config;
 const deps = boot.contextDeps;

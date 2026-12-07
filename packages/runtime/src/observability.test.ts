@@ -289,4 +289,81 @@ describe("resolveObserver", () => {
     r.observer.onRecord(record());
     expect(lines[0]).toContain('"logging.googleapis.com/trace":"projects/acme/traces/');
   });
+
+  it("bounds InMemoryObserver as a ring buffer and exposes dropped through observer and MetricsObserver", () => {
+    const mem = new InMemoryObserver(3);
+    for (let i = 1; i <= 5; i++) {
+      mem.onRecord(record({ traceId: `trace-${i}` }));
+    }
+    expect(mem.count).toBe(5);
+    expect(mem.dropped).toBe(2);
+    expect(mem.records.map((entry) => entry.traceId)).toEqual(["trace-3", "trace-4", "trace-5"]);
+    expect(() => new InMemoryObserver(0)).toThrow(RangeError);
+
+    const resolved = resolveObserver({
+      serviceName: "s",
+      env: {},
+      runtimeEnv: "dev",
+      hasExecutableMutation: true,
+      memoryMaxRecords: 2,
+    });
+    resolved.observer.onRecord(record({ traceId: "a" }));
+    resolved.observer.onRecord(record({ traceId: "b" }));
+    resolved.observer.onRecord(record({ traceId: "c" }));
+    resolved.observer.onRecord(record({ traceId: "d" }));
+    expect(resolved.observer.count).toBe(4);
+    expect(resolved.observer.dropped).toBe(2);
+    expect(resolved.metrics.dropped).toBe(2);
+    expect(resolved.metrics.render()).toContain("anvil_execution_records_dropped_total 2");
+  });
+
+  it("refuses memory exporter outside dev when the bundle has an executable mutation", () => {
+    for (const runtimeEnv of ["prod", "staging"] as const) {
+      for (const exporter of [undefined, "", "none", "memory"]) {
+        let caught: unknown;
+        try {
+          resolveObserver({
+            serviceName: "payments",
+            exporter,
+            runtimeEnv,
+            hasExecutableMutation: true,
+            env: {},
+          });
+        } catch (error) {
+          caught = error;
+        }
+        expect(caught).toBeInstanceOf(Error);
+        expect((caught as { code?: string }).code).toBe("runtime/memory_exporter_refused");
+        expect((caught as Error).message).toContain("ANVIL_OTEL_EXPORTER");
+      }
+    }
+
+    // Allowed in dev, allowed in prod when read-only, allowed in prod with a real exporter.
+    expect(
+      resolveObserver({
+        serviceName: "payments",
+        runtimeEnv: "dev",
+        hasExecutableMutation: true,
+        env: {},
+      }).exporter,
+    ).toBe("memory");
+    expect(
+      resolveObserver({
+        serviceName: "payments",
+        runtimeEnv: "prod",
+        hasExecutableMutation: false,
+        env: {},
+      }).exporter,
+    ).toBe("memory");
+    expect(
+      resolveObserver({
+        serviceName: "payments",
+        exporter: "stdout",
+        runtimeEnv: "prod",
+        hasExecutableMutation: true,
+        env: {},
+        write: () => {},
+      }).exporter,
+    ).toBe("stdout");
+  });
 });

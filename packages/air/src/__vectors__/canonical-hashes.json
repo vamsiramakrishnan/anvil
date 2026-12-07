@@ -1,0 +1,141 @@
+{
+  "$comment": [
+    "Frozen golden vectors for hashCanonical, contractHash, contractDigest, and bundleHash.",
+    "Per-operation approval digest vectors (Item 8) live beside this file.",
+    "Update paymentsExample only in the same commit as an intentional bump to CONTRACT_COMPILER_VERSION or bundle generation."
+  ],
+  "hashCanonical": [
+    {
+      "name": "nested_and_numeric_index_keys",
+      "value": {
+        "2": "two",
+        "10": "ten",
+        "z": 1,
+        "007": "leading-zero",
+        "a": [
+          3,
+          {
+            "y": null,
+            "x": "é \"\\\n"
+          }
+        ]
+      },
+      "sha256": "be1091c5b3967ab8d2abe573328d3ff72454c5c34343be0d38f1ef1794d853d9"
+    },
+    {
+      "name": "status_code_map",
+      "value": {
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "404": {
+            "description": "not found"
+          },
+          "default": {
+            "description": "err"
+          }
+        }
+      },
+      "sha256": "c6cfe43fe77a8d4d334a6fb1f8def3eed0f8d521bad4e82907b57225c9f3203f"
+    },
+    {
+      "name": "empty_containers_and_unicode",
+      "value": {
+        "emptyObj": {},
+        "emptyArr": [],
+        "astral": "𐐷",
+        "combining": "é",
+        "zero": 0,
+        "neg": -42
+      },
+      "sha256": "c4e3046822926878a3530c095fcfabaf5d15f79c8d5123497ea846e64a76d51a"
+    }
+  ],
+  "frozenAir": {
+    "document": {
+      "service": {
+        "id": "frozen-svc",
+        "version": "1.2.3",
+        "source": {
+          "kind": "openapi",
+          "uri": "./frozen.yaml"
+        }
+      },
+      "operations": [
+        {
+          "id": "frozen.items.get",
+          "canonicalName": "get_item",
+          "displayName": "Get item",
+          "description": "Fetch an item by id.",
+          "sourceRef": {
+            "kind": "openapi",
+            "path": "/items/{id}",
+            "method": "get"
+          },
+          "effect": {
+            "kind": "read",
+            "action": "get",
+            "risk": "none"
+          },
+          "input": {
+            "params": [
+              {
+                "name": "id",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "idempotency": {
+            "mode": "natural"
+          },
+          "retries": {
+            "mode": "none"
+          },
+          "confirmation": {
+            "required": false
+          },
+          "auth": {
+            "type": "api_key"
+          },
+          "cli": {
+            "command": "frozen items get"
+          },
+          "mcp": {
+            "toolName": "frozen_get_item"
+          },
+          "skill": {
+            "intentExamples": ["get an item"]
+          }
+        }
+      ],
+      "diagnostics": [
+        {
+          "level": "info",
+          "code": "frozen/note",
+          "message": "Diagnostic commentary excluded from contractHash."
+        }
+      ]
+    },
+    "contractHash": "08b149c0c016b59d7c7de56c48cec3af90bcdf1444df0f7cc122646f27c621d0"
+  },
+  "frozenBundleFiles": {
+    "files": {
+      "air.yaml": "service:\n  id: frozen-svc\n",
+      "docs/README.md": "# Frozen bundle\n",
+      "runtime/server.js": "console.log(\"frozen\");\n",
+      "certification.report.json": "{\"excluded\":true}\n"
+    },
+    "bundleHash": "3d049d39e0b6d6efeae0801a5891586c336969614c833e6d83302fb0b3ddb480"
+  },
+  "paymentsExample": {
+    "contractCompilerVersion": "0.1.0",
+    "airContractHash": "7ff95bd2190d37bd87bc65496659e83c6247a756085ab6776f5a64eac5a634a9",
+    "compilerContractDigest": "6ea1a055e4042f28c6093639385c9b1b09699b8d032d43d42e58f398a506edf6",
+    "bundleHash": "b5fddd2442610c0673db99fb2a05e18fbbea6504028223c9535e9927634e9940"
+  }
+}

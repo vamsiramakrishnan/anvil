@@ -12,6 +12,7 @@ export default defineConfig({
       "@anvil/compiler/legacy": fileURLToPath(
         new URL("./packages/compiler/src/legacy/index.ts", import.meta.url),
       ),
+      "@anvil/air/fs": fileURLToPath(new URL("./packages/air/src/fs.ts", import.meta.url)),
       "@anvil/air": pkg("air"),
       "@anvil/fuzz": pkg("fuzz"),
       "@anvil/runtime": pkg("runtime"),
@@ -24,6 +25,7 @@ export default defineConfig({
       "@anvil/simulator": pkg("simulator"),
       "@anvil/certification": pkg("certification"),
       "@anvil/targets": pkg("targets"),
+      "@anvil/test-support": pkg("test-support"),
       "@anvil/console": pkg("console"),
     },
   },

@@ -1,0 +1,335 @@
+{
+  "$comment": [
+    "Frozen golden vectors for operation_digest v1 (ADR-0032).",
+    "Any change to packages/air/src/operation-digest.ts or packages/air/src/hash.ts that moves these digests breaks stored approval bindings."
+  ],
+  "version": 1,
+  "operations": [
+    {
+      "name": "financial_mutation_full",
+      "operation": {
+        "id": "payments.refunds.create",
+        "canonicalName": "create_refund",
+        "displayName": "Create refund",
+        "description": "Issue a refund for a settled payment.",
+        "sourceRef": {
+          "kind": "openapi",
+          "path": "/refunds",
+          "method": "post"
+        },
+        "effect": {
+          "kind": "mutation",
+          "action": "create",
+          "resource": "refund",
+          "risk": "financial",
+          "reversible": false
+        },
+        "input": {
+          "params": [
+            {
+              "name": "payment_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "body": {
+            "projection": "fields",
+            "fields": [
+              {
+                "name": "amount",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            ]
+          },
+          "schema": {
+            "type": "object",
+            "required": ["payment_id", "amount"],
+            "properties": {
+              "payment_id": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "output": {
+          "description": "Created refund receipt.",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              }
+            }
+          },
+          "successStatuses": [201]
+        },
+        "idempotency": {
+          "mode": "required",
+          "mechanism": "header",
+          "key": "Idempotency-Key"
+        },
+        "retries": {
+          "mode": "safe",
+          "maxAttempts": 3,
+          "backoff": "exponential",
+          "retryOn": ["timeout", "http_429", "http_503"]
+        },
+        "confirmation": {
+          "required": true,
+          "risk": "financial",
+          "reason": "Irreversible financial refund."
+        },
+        "auth": {
+          "type": "oauth2_client_credentials",
+          "scopes": ["payments.write"]
+        },
+        "cli": {
+          "command": "payments refunds create",
+          "aliases": ["refund-create"]
+        },
+        "mcp": {
+          "toolName": "payments_create_refund"
+        },
+        "skill": {
+          "intentExamples": ["refund a payment", "issue refund"]
+        },
+        "state": "review_required"
+      },
+      "digest": "b72d2487df83468a197b72bc46fd500603a351fcf58e49e9b2f74acb0da09be9",
+      "fields": {
+        "effect": "c3f9b13318ad463f20a2b7607afb98acd0777a2fe3c9761f023413d11567678b",
+        "idempotency": "b18f91157d239cfbd55d9f7f6fb5472b778f681972e9c290ea62ed17a821dd61",
+        "retries": "0654807f4fd8a561412bc91a06b52912c3394cfb10350c469362b2954af501e6",
+        "confirmation": "8564e7754c6d25d5155729077636f0e86434dd731be1208a0aedca7eaa63a642",
+        "auth": "13880348b60ab1b5566620254b6aa09503dd31b83d15bc51a8c5504ef43455e5",
+        "input": "5a4e7b37d3feae94c822210d4c66c098e77818a9662f8001a1d0e3517f280d9e",
+        "output": "1094815b52397a3f2508cdc880484f4998e32caab71749d14c4009ca216644dd",
+        "queryPolicy": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "queryTemplate": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "mcp.toolName": "c5cb4358d9e5f51c9a4e777f69837c5250a6c1ba466af412e0e73eec25397add",
+        "cli.command": "1931b2efb597ecea2bdbc4012203616d0e522d79da97c886b9badb802c9bb49d",
+        "cli.aliases": "1d42e6fbc1aea70bf718aa0d35c1ad14e312d6a630b365510150731e3bb1a542",
+        "displayName": "53d393977796ea717db92fab639a789fbeef8f955ba7983540d4f948cb65d3bd",
+        "description": "958b0027b1a385690ab9a9befcf6ee66e15aae0204edcb0d91d6bad5fdd1c84a",
+        "skill.intentExamples": "3c40c9793d3bab85320f6a5b323e7754406834d6c200ae0a9963033982586975"
+      }
+    },
+    {
+      "name": "read_lookup",
+      "operation": {
+        "id": "payments.payments.get",
+        "canonicalName": "get_payment",
+        "displayName": "Get payment",
+        "description": "Fetch one payment by id.",
+        "sourceRef": {
+          "kind": "openapi",
+          "path": "/payments/{id}",
+          "method": "get"
+        },
+        "effect": {
+          "kind": "read",
+          "action": "get",
+          "resource": "payment",
+          "risk": "low",
+          "reversible": true
+        },
+        "input": {
+          "params": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "output": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            }
+          },
+          "successStatuses": [200]
+        },
+        "idempotency": {
+          "mode": "natural",
+          "mechanism": "none"
+        },
+        "retries": {
+          "mode": "safe",
+          "maxAttempts": 3,
+          "backoff": "exponential",
+          "retryOn": ["timeout"]
+        },
+        "confirmation": {
+          "required": false
+        },
+        "auth": {
+          "type": "api_key",
+          "scopes": []
+        },
+        "cli": {
+          "command": "payments get",
+          "aliases": []
+        },
+        "mcp": {
+          "toolName": "payments_get_payment"
+        },
+        "skill": {
+          "intentExamples": ["look up a payment"]
+        },
+        "state": "approved"
+      },
+      "digest": "962986769cdb8eb327c66df7734f4edd08ff35b60df15fc14ef6dee8911c8191",
+      "fields": {
+        "effect": "761c558c30c9a710cfeed6efd93f9b1b2c8205d99f256dea5ea81981717c1e18",
+        "idempotency": "1662b5ffe842b8854bdc9db60a3ab2697559d4697f8822a8b990a9f27f997d0f",
+        "retries": "297cfc52e6c234963b62979f7a05d5f3217b0435ffd1b5cc4419b35b3b8a7a39",
+        "confirmation": "8376431f05ed0574aa914db9f36153ed5837a067d6d3450847c49d89b37ad1bf",
+        "auth": "c6a39f279e875bd596358d829fcc5f233464497f2ba7a7a51d0fdb0e87cc995c",
+        "input": "7990c22891bba105c52b66c5123cf7952cbc69e5be956d6e7e5196fb20447c50",
+        "output": "aacb34a8b97c0ad231f9573bc78c212ff45f49e5edc7291fc5af12faac7461a0",
+        "queryPolicy": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "queryTemplate": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "mcp.toolName": "d4049e7b089d5be0e296f78bc7693cddfadae8e486758676ccb786d56ca7f9b7",
+        "cli.command": "851eb6c149e15bbdabcd6693238c46cc05b5632743341c9ca7c34d69b2a8e66c",
+        "cli.aliases": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "displayName": "f108f4108a9ecfeef2fc7d8b150490b22f53949f785234675ba3467ed1825869",
+        "description": "85f79d0b191cf75b122b1dc55a252833e743e610eae49ef75a7113c6795437bb",
+        "skill.intentExamples": "43987289a53c0fefcbbe530a7fdb97e25104b1a18418ccc38c4b5d4bc7f1a9ac"
+      }
+    },
+    {
+      "name": "query_passthrough_guarded",
+      "operation": {
+        "id": "warehouse.query.run",
+        "canonicalName": "run_sql",
+        "displayName": "Run SQL query",
+        "description": "Execute a read-only SQL query against approved warehouse tables.",
+        "sourceRef": {
+          "kind": "openapi",
+          "path": "/query",
+          "method": "post"
+        },
+        "effect": {
+          "kind": "read",
+          "action": "search",
+          "resource": "warehouse",
+          "risk": "medium",
+          "reversible": true
+        },
+        "input": {
+          "params": [],
+          "body": {
+            "projection": "fields",
+            "fields": [
+              {
+                "name": "sql",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "schema": {
+            "type": "object",
+            "required": ["sql"],
+            "properties": {
+              "sql": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "output": {
+          "description": "Query rows.",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "rows": {
+                "type": "array"
+              }
+            }
+          },
+          "successStatuses": [200]
+        },
+        "idempotency": {
+          "mode": "natural",
+          "mechanism": "none"
+        },
+        "retries": {
+          "mode": "safe",
+          "maxAttempts": 2,
+          "backoff": "exponential",
+          "retryOn": ["timeout"]
+        },
+        "confirmation": {
+          "required": false
+        },
+        "auth": {
+          "type": "api_key",
+          "scopes": []
+        },
+        "cli": {
+          "command": "warehouse query",
+          "aliases": []
+        },
+        "mcp": {
+          "toolName": "warehouse_run_sql"
+        },
+        "skill": {
+          "intentExamples": ["query orders table"]
+        },
+        "queryPolicy": {
+          "queryParam": "sql",
+          "dialect": "ansi",
+          "allowedStatements": ["select"],
+          "singleStatementOnly": true,
+          "forbidComments": true,
+          "maxRows": 100,
+          "allowedTables": ["orders"],
+          "posture": "Read-only access to the orders table."
+        },
+        "state": "approved"
+      },
+      "digest": "76ece526459fe2e9be2bb3975b1a8754d481722df7d77d047f9c586e8c67d1cc",
+      "fields": {
+        "effect": "5b83c2a961e5a2dda3ca61ba6fcd163e463ca68bdb3817d4ee1b4574a3cefb6b",
+        "idempotency": "1662b5ffe842b8854bdc9db60a3ab2697559d4697f8822a8b990a9f27f997d0f",
+        "retries": "698a35a0355b3ed5807405d2078ea733c53694162c95fc098a2c8ec7a369c982",
+        "confirmation": "8376431f05ed0574aa914db9f36153ed5837a067d6d3450847c49d89b37ad1bf",
+        "auth": "c6a39f279e875bd596358d829fcc5f233464497f2ba7a7a51d0fdb0e87cc995c",
+        "input": "b9e5cb1a913e579d5af08de555c22389e5f92ae48db8e94db9d031e2a52f2b34",
+        "output": "cfdaf68478f7bc40c9c01dc7901766f98688564ed75b0fb6637808eca5f3ecb8",
+        "queryPolicy": "81fce04bd11e411df90ec035af9070b7db8deb36f0506a00174b625bcee2a958",
+        "queryTemplate": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "mcp.toolName": "abf3621a8ae9534bce638258ecb512d11e2883d207baac680d24e678af312651",
+        "cli.command": "bc73ad3919ea04629c4c6469b29dcea892047ab1aa24002894a53d50e602c3ca",
+        "cli.aliases": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "displayName": "2e0ed2b908c65060b1b48a01c91dc058afa1be7ea27d49d7c031f02225c71930",
+        "description": "77abaf96b0acc142c371dc0391ae175e566adb90b845818de75cb7dbce88d960",
+        "skill.intentExamples": "f9db9172d28cd881c727d3b294f84e1c89ee0cc61b0eca7cc4ffa3f5a880d3ce"
+      }
+    }
+  ]
+}

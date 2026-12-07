@@ -1,6 +1,7 @@
 import type { AirDocument } from "@anvil/air";
 import type { ApproveCapabilityOptions, CapabilityBudgetCheck } from "@anvil/compiler";
 import { loadAir } from "@anvil/refinement";
+import { prepareOperationAdoption } from "./approval-adopt.js";
 import type { ApprovalRecordSubject } from "./approval-record.js";
 import {
   prepareCapabilityDecision,
@@ -54,7 +55,7 @@ export function previewReprojection(
 ): ApprovalPreview {
   const staged = stageReprojection(path, after);
   const was = servedSurface(before);
-  const is = servedSurface(after);
+  const is = servedSurface(staged.air);
   const regeneratedFiles = Object.entries(staged.generated.files)
     .filter(([rel, contents]) => staged.existingFiles[rel] !== contents)
     .map(([rel]) => rel)
@@ -76,6 +77,13 @@ export function previewReprojection(
 export function previewOperationApproval(path: string, ids: readonly string[]): ApprovalPreview {
   const before = loadAir(path);
   const prepared = prepareOperationApproval(path, ids);
+  return previewReprojection(path, before, prepared.air, prepared.subjects);
+}
+
+/** What `anvil approve --adopt <path> <ids>` would do. Same refusals, no write. */
+export function previewOperationAdoption(path: string, ids: readonly string[]): ApprovalPreview {
+  const before = loadAir(path);
+  const prepared = prepareOperationAdoption(path, ids);
   return previewReprojection(path, before, prepared.air, prepared.subjects);
 }
 

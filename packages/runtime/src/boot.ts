@@ -14,7 +14,9 @@ import type { InboundIdentity } from "./inbound-identity.js";
 import { buildLimitsGate, type LimitsGate } from "./limits.js";
 import {
   composeObservers,
+  hasExecutableMutation,
   MetricsObserver,
+  type ObservableOperationSummary,
   type Observer,
   type OtelExporter,
   resolveObserver,
@@ -58,6 +60,16 @@ export interface RuntimeBootOptions extends LoadExtensionsOptions {
   /** The service these records belong to (`air.service.id`). */
   serviceId: string;
   serviceVersion?: string;
+  /**
+   * Operations from the loaded bundle AIR (`air.operations`). Used at boot to
+   * detect executable mutations (approved non-read operations) so non-dev
+   * servers refuse to run with the in-memory observer.
+   */
+  operations?: readonly ObservableOperationSummary[];
+  /** Explicit override for whether the served bundle has an executable mutation. */
+  hasExecutableMutation?: boolean;
+  /** Optional ring capacity override for `InMemoryObserver`. */
+  memoryMaxRecords?: number;
   /** Test seams: replace a dependency instead of resolving it. */
   transport?: Transport;
   credentials?: CredentialResolver;
@@ -83,7 +95,7 @@ export interface RuntimeBoot {
   transport: Transport;
   credentials: CredentialResolver;
   ledger: IdempotencyLedger;
-  observer: Observer & { count: number };
+  observer: Observer & { count: number; dropped: number };
   metrics: MetricsObserver;
   policy?: PolicyHooks;
   /** Drain batching exporters. Awaited by a surface's shutdown. */
@@ -149,18 +161,29 @@ export async function bootRuntime(
     );
   }
 
+  const executableMutation =
+    options.hasExecutableMutation ??
+    (options.operations ? hasExecutableMutation(options.operations) : false);
   const resolved = options.observer
     ? undefined
     : resolveObserver({
         exporter: config.otelExporter,
         recordsDir: env.ANVIL_RECORDS_DIR,
+        runtimeEnv: config.env,
+        hasExecutableMutation: executableMutation,
+        memoryMaxRecords: options.memoryMaxRecords,
         serviceName: options.serviceId,
         serviceVersion: options.serviceVersion,
         env,
         fetchImpl: options.fetchImpl,
         write: options.recordWrite,
       });
-  const metrics = resolved?.metrics ?? new MetricsObserver();
+  const injectedObserver = options.observer as (Observer & { dropped?: number }) | undefined;
+  const metrics =
+    resolved?.metrics ??
+    new MetricsObserver({
+      dropped: () => (typeof injectedObserver?.dropped === "number" ? injectedObserver.dropped : 0),
+    });
   const base: Observer[] = options.observer
     ? [options.observer, metrics]
     : resolved

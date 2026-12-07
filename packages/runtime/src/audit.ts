@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { appendFileSync, chmodSync, closeSync, existsSync, openSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, openSync } from "node:fs";
 import type { EffectClass } from "@anvil/air";
+import { appendDurable } from "@anvil/air/fs";
 import type { GrantDecision, GrantEntry } from "./grants.js";
 import type { ExecutionRecord } from "./observability.js";
 import type { Principal } from "./policy.js";
@@ -90,9 +91,16 @@ export function redactedInputHash(input: unknown): string {
 
 /**
  * An append-only JSONL sink. The file is created 0600 when absent; each line
- * is one `appendFileSync`, so lines from one process never interleave.
+ * is written via `appendDurable` (per-line `fsyncSync`). Because `AuditSink`
+ * is a synchronous single-call hook with no flush/close lifecycle, per-line
+ * fsync is chosen over batching so every recorded audit event hits disk
+ * immediately rather than risking page-cache loss on unexpected exit. The
+ * latency cost is one synchronous open/write/fsync/close syscall sequence per
+ * audited call, bounded by the underlying filesystem's sync latency.
+ *
  * A write failure is reported through `onError` (default: stderr) and never
- * fails the call it describes.
+ * fails the call it describes — audit logging must never take down the serving
+ * path.
  */
 export function fileAuditSink(
   path: string,
@@ -108,7 +116,7 @@ export function fileAuditSink(
   }
   return (line) => {
     try {
-      appendFileSync(path, `${JSON.stringify(line)}\n`, "utf8");
+      appendDurable(path, `${JSON.stringify(line)}\n`, { mode: 0o600, createDir: false });
     } catch (error) {
       onError(`anvil: audit write failed: ${(error as Error).message}`);
     }

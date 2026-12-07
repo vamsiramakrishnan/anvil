@@ -3,6 +3,7 @@ import {
   type AirDocument,
   type AuthRequirement,
   authCoherenceIssues,
+  buildOperationApprovalBinding,
   type Diagnostic,
   type JsonSchema,
   loadAirDocument,
@@ -12,6 +13,7 @@ import {
   resolveIdempotencyCarrier,
   snakeCase,
 } from "@anvil/air";
+import { reconcileApprovalDigests } from "./approval-digest.js";
 import { discoverCapabilities } from "./capabilities.js";
 import { authorCapabilities } from "./capability-authoring.js";
 import { approveCapability, rejectCapability } from "./capability-review.js";
@@ -73,6 +75,8 @@ export interface CompileInput {
   sourceUri?: string;
   /** Coarse human-approval default; per-op manifest `human_approval` overrides. */
   humanApproval?: HumanApprovalPolicy;
+  /** Prior AIR document when recompiling over an existing bundle (ADR-0032). */
+  previousAir?: AirDocument;
 }
 
 export interface CompileSourceOptions {
@@ -88,6 +92,8 @@ export interface CompileSourceOptions {
   serviceId?: string;
   /** Coarse human-approval default; per-op manifest `human_approval` overrides. */
   humanApproval?: HumanApprovalPolicy;
+  /** Prior AIR document when recompiling over an existing bundle (ADR-0032). */
+  previousAir?: AirDocument;
 }
 
 /**
@@ -157,6 +163,7 @@ export async function compile(input: CompileInput): Promise<AirDocument> {
     manifest: input.manifest,
     serviceId: input.serviceId,
     humanApproval: input.humanApproval,
+    ...(input.previousAir ? { previousAir: input.previousAir } : {}),
   });
 }
 
@@ -633,6 +640,8 @@ async function buildAir(
     }
   }
 
+  reconcileApprovalDigests(reviewedAir, options.previousAir);
+
   if (profile) {
     enforceProfile(reviewedAir, profile, {
       digest: profileDigest(profile),
@@ -730,6 +739,15 @@ export function approveOperations(air: AirDocument, ids: string[]): AirDocument 
       continue;
     }
     op.state = "approved";
+    op.approval = buildOperationApprovalBinding(op);
+    air.diagnostics = air.diagnostics.filter(
+      (diag) =>
+        !(
+          diag.operationId === op.id &&
+          (diag.code === "approval/legacy_missing_digest" ||
+            diag.code === "approval/digest_mismatch")
+        ),
+    );
   }
   return air;
 }

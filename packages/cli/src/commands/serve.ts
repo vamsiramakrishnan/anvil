@@ -13,6 +13,7 @@ import type {
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { Command } from "commander";
 import type { CliIO } from "../io.js";
+import { VERSION } from "../program.js";
 import type { CommandContext } from "./context.js";
 import { isOwnLoopbackHost, json } from "./fleet-http-io.js";
 import { measuredAccuracyFromReport } from "./ladder-status.js";
@@ -110,6 +111,7 @@ async function runServeMcp(dir: string, io: CliIO): Promise<number> {
   const boot = await bootRuntimeFromEnv({
     serviceId: air.service.id,
     serviceVersion: air.service.version,
+    operations: air.operations,
     log: (line) => io.err(line),
     // stdout is the MCP transport: records and diagnostics go to stderr.
     recordWrite: (line) => io.err(line),
@@ -231,6 +233,8 @@ export async function prepareFleetForWorkspace(
   );
   const { allowedHostsFor, bootRuntimeFromEnv, decideGrant } = await import("@anvil/runtime");
 
+  const loadedBundles = bundles.map((bundle) => ({ bundle, air: loadAir(bundle.dir) }));
+
   // Same composition root as every other serving surface (see runServeMcp).
   // A fleet mounts many bundles on one process, so its extensions and its
   // exporter are per-process: records from every bundle reach one sink, and
@@ -238,6 +242,7 @@ export async function prepareFleetForWorkspace(
   const boot = await bootRuntimeFromEnv({
     env,
     serviceId: "fleet",
+    operations: loadedBundles.flatMap((entry) => entry.air.operations),
     log: (line) => console.error(line),
     // stdout is the MCP transport: records and diagnostics go to stderr.
     recordWrite: (line) => console.error(line),
@@ -252,8 +257,7 @@ export async function prepareFleetForWorkspace(
   // credential, or one the directory does not name) is refused fail-closed
   // instead of silently reproducing the anonymous default.
 
-  const prepared: PreparedBundle[] = bundles.map((bundle) => {
-    const air = loadAir(bundle.dir);
+  const prepared: PreparedBundle[] = loadedBundles.map(({ bundle, air }) => {
     const baseUrl = air.service.servers[0]?.url ?? "";
     const allowedHosts = allowedHostsFor(config.allowedHosts, baseUrl, false);
 
@@ -358,7 +362,7 @@ export async function prepareFleetForWorkspace(
         })),
         {
           name: "anvil-fleet",
-          version: "0.1.0",
+          version: VERSION,
           // A Branchyard caller dials `<connector>__<tool>` whatever else the
           // gateway serves, and is offered only what its grant allows.
           ...(grants !== undefined

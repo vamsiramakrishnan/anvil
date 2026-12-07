@@ -20,6 +20,21 @@ import { z } from "zod";
 export const APPROVAL_RECORD_FILE = ".anvil/approvals.jsonl";
 export const UNRECORDED_REVIEWER = "unrecorded";
 
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+/**
+ * Approval digest binding stored optionally on an AIR Operation (ADR-0032).
+ * Optional and never defaulted so existing AIR documents hash unchanged.
+ */
+export const OperationApprovalBinding = z.object({
+  version: z.literal(1),
+  /** Lowercase 64-hex SHA-256 `operation_digest` v1 computed via `hashCanonical`. */
+  digest: z.string().regex(SHA256_HEX),
+  /** Per-field SHA-256 digests over `OPERATION_DIGEST_FIELDS` for changed-field diagnostics. */
+  fields: z.record(z.string(), z.string().regex(SHA256_HEX)).optional(),
+});
+export type OperationApprovalBinding = z.infer<typeof OperationApprovalBinding>;
+
 export const ApprovalRecordSubject = z.object({
   kind: z.enum(["operation", "capability", "generation"]),
   id: z.string().min(1),
@@ -27,6 +42,8 @@ export const ApprovalRecordSubject = z.object({
   from: z.string(),
   /** New state. */
   to: z.string(),
+  /** Optional `operation_digest` v1 stamped when approving or adopting an operation (ADR-0032). */
+  operationDigest: z.string().regex(SHA256_HEX).optional(),
 });
 export type ApprovalRecordSubject = z.infer<typeof ApprovalRecordSubject>;
 

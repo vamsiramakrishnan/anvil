@@ -198,6 +198,7 @@ async function yard(port: number, opts: { singleBundle?: boolean } = {}): Promis
     ANVIL_AUDIT_FILE: auditFile,
     ANVIL_ALLOWED_HOSTS: "127.0.0.1",
     ANVIL_CONNECT_TRACKER_CLIENT_ID: "tracker-client",
+    ANVIL_OTEL_EXPORTER: "stdout",
     // Set, and wrong: a granted call must never resolve credentials from here.
     ANVIL_DEFAULT_TOKEN: "env-token-must-not-be-used",
     ANVIL_DEFAULT_GITHUB_TOKEN: "env-token-must-not-be-used",

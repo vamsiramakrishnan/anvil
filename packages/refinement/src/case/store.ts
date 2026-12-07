@@ -1,5 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { writeFileAtomic } from "@anvil/air/fs";
 import {
   type AllowedToolsDoc,
   CASE_FILES,
@@ -18,28 +19,83 @@ import {
  * is what lets the other modules stay pure domain logic over already-loaded data.
  */
 
+export type CaseStoreCorruptReason = "invalid_json" | "invalid_schema";
+
+/** Typed error thrown when a persisted case store file cannot be parsed or validated. */
+export class CaseStoreCorruptError extends Error {
+  readonly code: "refinement/case_corrupt";
+  readonly path: string;
+  readonly reason: CaseStoreCorruptReason;
+
+  constructor(options: {
+    code: "refinement/case_corrupt";
+    path: string;
+    reason: CaseStoreCorruptReason;
+    message: string;
+    cause?: unknown;
+  }) {
+    super(options.message, { cause: options.cause });
+    this.name = "CaseStoreCorruptError";
+    this.code = options.code;
+    this.path = options.path;
+    this.reason = options.reason;
+  }
+}
+
+function caseCorruptError(
+  path: string,
+  reason: CaseStoreCorruptReason,
+  error: unknown,
+): CaseStoreCorruptError {
+  const detail = error instanceof Error ? error.message : String(error);
+  const label = reason === "invalid_json" ? "invalid JSON" : "invalid schema";
+  return new CaseStoreCorruptError({
+    code: "refinement/case_corrupt",
+    path,
+    reason,
+    message: `Corrupt case store file at '${path}' (${label}): ${detail}`,
+    cause: error,
+  });
+}
+
 /* --------------------------------- file IO -------------------------------- */
 
 export function readJson<T>(dir: string, rel: string): T {
-  return JSON.parse(readFileSync(join(dir, rel), "utf8")) as T;
+  const full = join(dir, rel);
+  const text = readFileSync(full, "utf8");
+  try {
+    return JSON.parse(text) as T;
+  } catch (error) {
+    throw caseCorruptError(full, "invalid_json", error);
+  }
 }
 
 export function readOptionalJson<T>(dir: string, rel: string): T | undefined {
   const full = join(dir, rel);
-  return existsSync(full) ? (JSON.parse(readFileSync(full, "utf8")) as T) : undefined;
+  if (!existsSync(full)) return undefined;
+  const text = readFileSync(full, "utf8");
+  try {
+    return JSON.parse(text) as T;
+  } catch (error) {
+    throw caseCorruptError(full, "invalid_json", error);
+  }
 }
 
 export function writeJson(dir: string, rel: string, value: unknown): void {
   const full = join(dir, rel);
-  mkdirSync(dirname(full), { recursive: true });
-  writeFileSync(full, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+  writeFileAtomic(full, `${JSON.stringify(value, null, 2)}\n`);
 }
 
 /* -------------------------------- loaders --------------------------------- */
 
 /** Load and validate the one canonical case document. */
 export function loadCaseDocument(dir: string): CaseDocument {
-  return parseCaseDocument(readJson(dir, CASE_FILES.doc));
+  const raw = readJson<unknown>(dir, CASE_FILES.doc);
+  try {
+    return parseCaseDocument(raw);
+  } catch (error) {
+    throw caseCorruptError(join(dir, CASE_FILES.doc), "invalid_schema", error);
+  }
 }
 export function loadTask(dir: string): CaseTask {
   return loadCaseDocument(dir).task;
