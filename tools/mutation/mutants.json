@@ -1082,6 +1082,8 @@
       "id": "legacy-bridge/timeout-enforced",
       "file": "packages/legacy-bridge/src/broker.ts",
       "control": "The reviewed timeout is enforced by racing the broker call against a timer \u2014 the one place a hung exchange is ever turned into a failure. Delete the race and a broker that never replies leaves the call pending forever instead of failing closed.",
+      "$timeout": "Deleting Promise.race leaves the call pending forever until Vitest's 30s timeout or the runner kills it. Its baseline test files finish in ~6.3s on CI, so 25s gives ~4x headroom against runner contention while shaving ~155s off the 180s default.",
+      "timeoutSeconds": 25,
       "find": "    return await Promise.race([client.requestReply(options), timeout]);",
       "replace": "    return await client.requestReply(options);",
       "tests": [

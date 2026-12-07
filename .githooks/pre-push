@@ -25,7 +25,7 @@ fi
 lintable=$(printf '%s\n' "$changed" | grep -E '\.(ts|tsx|js|mjs|cjs|json|jsonc)$' || true)
 if [ -n "$lintable" ]; then
     # shellcheck disable=SC2086
-    pnpm exec biome check $lintable
+    pnpm exec biome check --no-errors-on-unmatched $lintable
 fi
 
 prose_changed=$(printf '%s\n' "$changed" | grep -E '^(README\.md|docs/|apps/docs/src/content/docs/)|\.mdx?$' || true)
