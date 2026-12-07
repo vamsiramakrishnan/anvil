@@ -191,15 +191,15 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Enable Corepack
+        run: corepack enable
+
       - name: Set up build Node.js
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
-
-      - name: Enable Corepack
-        run: corepack enable
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -380,7 +380,7 @@ jobs:
       # A separate job from `test` so the unit suite and mutation runner never
       # depend on a browser. Runs directly against the downloaded built dist.
       - name: Console end-to-end
-        run: pnpm --filter @anvil/console exec playwright test
+        run: pnpm --filter @anvil/console test:e2e
 
       - name: Upload the Playwright report
         if: always()
