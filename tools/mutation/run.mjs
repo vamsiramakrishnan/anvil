@@ -35,6 +35,7 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveMutationImpact } from "./impact.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
@@ -48,13 +49,14 @@ const DEFAULT_TIMEOUT_MS = 180_000;
 let runCounter = 0; // keeps each run's json report path distinct
 
 function parseArgs(argv) {
-  const args = { filter: null, list: false, timeoutMs: DEFAULT_TIMEOUT_MS, shard: null };
+  const args = { filter: null, list: false, timeoutMs: DEFAULT_TIMEOUT_MS, shard: null, changedBase: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--filter") args.filter = argv[++i];
     else if (a === "--list") args.list = true;
     else if (a === "--timeout") args.timeoutMs = Number(argv[++i]) * 1000;
     else if (a === "--shard") args.shard = parseShard(argv[++i]);
+    else if (a === "--changed-base") args.changedBase = argv[++i];
     else throw new Error(`unknown flag: ${a}`);
   }
   return args;
@@ -211,9 +213,28 @@ const args = parseArgs(process.argv.slice(2));
 const spec = JSON.parse(readFileSync(MUTANTS_PATH, "utf8"));
 const all = spec.mutants;
 const matching = args.filter ? all.filter((m) => m.id.includes(args.filter)) : all;
-const mutants = shardOf(matching, args.shard);
+const impact = args.changedBase
+  ? resolveMutationImpact({ mutants: matching, baseRef: args.changedBase, rootDir: ROOT })
+  : { mode: "full", reason: null, mutants: matching };
+if (args.changedBase) {
+  console.log(
+    `Impact map (${impact.mode}): ${impact.mutants.length}/${matching.length} mutants selected${impact.reason ? ` (${impact.reason})` : ""}.`,
+  );
+}
+const selected = impact.mutants;
+if (selected.length === 0 && args.changedBase && impact.mode === "impacted") {
+  console.log("No mutants impacted by changes; skipping mutation gate.");
+  process.exit(0);
+}
+const mutants = shardOf(selected, args.shard);
 
 if (mutants.length === 0) {
+  if (args.changedBase && impact.mode === "impacted" && args.shard) {
+    console.log(
+      `Shard ${args.shard.index}/${args.shard.total}: 0 of ${selected.length} impacted mutants; skipping.`,
+    );
+    process.exit(0);
+  }
   console.error(
     args.filter
       ? `no mutants match --filter ${args.filter}`
@@ -224,7 +245,7 @@ if (mutants.length === 0) {
   process.exit(1);
 }
 if (args.shard) {
-  console.log(`Shard ${args.shard.index}/${args.shard.total}: ${mutants.length} of ${matching.length} mutants.`);
+  console.log(`Shard ${args.shard.index}/${args.shard.total}: ${mutants.length} of ${selected.length} mutants.`);
 }
 
 if (args.list) {

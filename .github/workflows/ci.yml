@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
 
 permissions:
   contents: read
@@ -272,6 +273,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Enable Corepack
         run: corepack enable
@@ -318,7 +321,16 @@ jobs:
           java-version: "17"
 
       - name: Mutation gate
-        run: node tools/mutation/run.mjs --shard ${{ matrix.shard }}/6
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_REF" ]; then
+            git fetch --no-tags origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
+            node tools/mutation/run.mjs --shard ${{ matrix.shard }}/6 --changed-base "origin/$BASE_REF"
+          else
+            node tools/mutation/run.mjs --shard ${{ matrix.shard }}/6
+          fi
 
   e2e:
     name: Console end-to-end

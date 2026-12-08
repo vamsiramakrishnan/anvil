@@ -1,7 +1,7 @@
 {
   "name": "@anvil/generators",
   "version": "0.1.0",
-  "description": "Anvil artifact generators \u2014 emit CLI, MCP, skill, docs, deploy, and tests from AIR.",
+  "description": "Anvil artifact generators — emit CLI, MCP, skill, docs, deploy, and tests from AIR.",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -17,7 +17,7 @@
   ],
   "scripts": {
     "build": "tsup",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsgo --noEmit",
     "test": "vitest run --root ../.. packages/generators/src",
     "clean": "rm -rf dist"
   },
