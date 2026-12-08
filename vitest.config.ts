@@ -63,7 +63,7 @@ export default defineConfig({
         test: {
           ...sharedTestConfig,
           name: "default",
-          pool: "vmThreads",
+          pool: "threads",
           // `*.test.tsx` is the console UI's React tests (happy-dom, opted in per file).
           include: ["packages/**/*.test.ts", "packages/**/*.test.tsx", "tools/**/*.test.ts"],
           exclude: ["**/node_modules/**", "packages/cli/src/cmd-estate.test.ts"],
