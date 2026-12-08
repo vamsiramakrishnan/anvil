@@ -96,7 +96,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build
-        run: pnpm build
+        run: pnpm turbo run build --filter=!@anvil/docs
 
       # This corpus is offline and deterministic, so it remains a per-change
       # gate. Network-backed corpora stay in corpus.yml.
@@ -237,7 +237,14 @@ jobs:
         run: node --input-type=module -e "await import('./packages/${{ matrix.package }}/dist/index.js')"
 
       - name: Test at the declared minimum
-        run: node node_modules/vitest/vitest.mjs run packages/${{ matrix.package }}/src --maxWorkers=3
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          if [ "$PACKAGE" = "cli" ]; then
+            ANVIL_MIN_RUNTIME_CLI=1 node node_modules/vitest/vitest.mjs run packages/cli/src --maxWorkers=3
+          else
+            node node_modules/vitest/vitest.mjs run "packages/${PACKAGE}/src" --maxWorkers=3
+          fi
 
       - name: Exercise the built CLI
         if: matrix.package == 'cli'
@@ -254,14 +261,14 @@ jobs:
           test -f "$work/payments/skill/SKILL.md"
 
   mutation:
-    name: Mutation gate ${{ matrix.shard }}/6
+    name: Mutation gate ${{ matrix.shard }}/4
     needs: [build]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4]
     env:
       ANVIL_FUZZ_REQUIRE_SDKS: "true"
 
@@ -327,9 +334,9 @@ jobs:
         run: |
           if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_REF" ]; then
             git fetch --no-tags origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
-            node tools/mutation/run.mjs --shard ${{ matrix.shard }}/6 --changed-base "origin/$BASE_REF"
+            node tools/mutation/run.mjs --shard ${{ matrix.shard }}/4 --changed-base "origin/$BASE_REF"
           else
-            node tools/mutation/run.mjs --shard ${{ matrix.shard }}/6
+            node tools/mutation/run.mjs --shard ${{ matrix.shard }}/4
           fi
 
   e2e:

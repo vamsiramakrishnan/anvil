@@ -126,7 +126,7 @@ export class FetchTransport implements Transport {
       const res = await this.fetchImpl(req.url, {
         method: req.method,
         headers: req.headers,
-        body: req.body,
+        body: req.body as string | Uint8Array<ArrayBuffer> | undefined,
         signal: controller.signal,
         // Never let fetch repeat a mutation or forward its idempotency/auth
         // carriers to a redirect target that has not passed host policy.

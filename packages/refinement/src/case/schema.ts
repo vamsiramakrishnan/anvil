@@ -1,6 +1,7 @@
 import { Claim, EvidenceKind } from "@anvil/air";
 import { z } from "zod";
 import { DEFICIENCY_CATALOG, type DeficiencyCode } from "../deficiency.js";
+import type { JsonValue } from "../skills/contract.js";
 
 /**
  * **The single schema source of truth for a case.** Every case document and every
@@ -27,7 +28,7 @@ export const zJsonValue: z.ZodType<JsonValue> = z.lazy(() =>
     z.record(z.string(), zJsonValue),
   ]),
 );
-export type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
+export type { JsonValue };
 
 const zEvidenceStrength = z.enum(["single", "corroborated", "authoritative"]);
 export const zSeverity = z.enum(["info", "low", "medium", "high", "blocking"]);

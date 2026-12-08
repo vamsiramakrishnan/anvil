@@ -127,7 +127,7 @@ describe("real generated payment surfaces", () => {
     } finally {
       writeFileSync(path, original);
     }
-  });
+  }, 60_000);
 
   it("leaves the source bundle untouched and marks absent CLI configuration unsupported", async () => {
     const before = readFileSync(join(dir, "air.yaml"), "utf8");

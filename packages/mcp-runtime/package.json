@@ -8,10 +8,12 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "@anvil/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
     "./serve-bundle": {
+      "@anvil/source": "./src/serve-bundle.d.ts",
       "types": "./dist/serve-bundle.d.ts",
       "import": "./dist/serve-bundle.js"
     }

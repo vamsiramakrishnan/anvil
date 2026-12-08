@@ -11,10 +11,12 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "@anvil/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
     "./legacy": {
+      "@anvil/source": "./src/legacy/index.ts",
       "types": "./dist/legacy.d.ts",
       "import": "./dist/legacy.js"
     }

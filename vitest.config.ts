@@ -30,6 +30,29 @@ const sharedTestConfig = {
   hookTimeout: 30_000,
 };
 
+const ISOLATED_TEST_FILES = [
+  "packages/console/src/ui/dev/vite-config.test.ts",
+  "packages/mcp-runtime/src/loopback-guard.test.ts",
+  "packages/harness/src/fuzz/fixture.test.ts",
+  "packages/cli/src/commands/console.test.ts",
+  "packages/legacy-bridge/src/broker.test.ts",
+];
+
+// Slow integration/E2E CLI suites already covered by the 4-shard Node 22 test
+// matrix; excluded during the minimum-runtime (Node 20.19.0) compatibility check
+// so `minimum-runtime (cli)` stays fast without losing Node 20 API coverage.
+const MINIMUM_RUNTIME_CLI_EXCLUDES =
+  process.env.ANVIL_MIN_RUNTIME_CLI === "1"
+    ? [
+        "packages/cli/src/cookbook-snippets.test.ts",
+        "packages/cli/src/estate-scale.test.ts",
+        "packages/cli/src/wso2-apictl*.test.ts",
+        "packages/cli/src/branchyard-e2e.test.ts",
+        "packages/cli/src/certify-publish.test.ts",
+        "packages/cli/src/cmd-fuzz.test.ts",
+      ]
+    : [];
+
 export default defineConfig({
   resolve: {
     alias: {
@@ -62,11 +85,29 @@ export default defineConfig({
         extends: true,
         test: {
           ...sharedTestConfig,
+          name: "fast-unit",
+          pool: "threads",
+          isolate: false,
+          include: ["packages/**/*.test.ts", "tools/**/*.test.ts"],
+          exclude: [
+            "**/node_modules/**",
+            "packages/cli/src/cmd-estate.test.ts",
+            ...ISOLATED_TEST_FILES,
+            ...MINIMUM_RUNTIME_CLI_EXCLUDES,
+          ],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          ...sharedTestConfig,
           name: "default",
           pool: "threads",
-          // `*.test.tsx` is the console UI's React tests (happy-dom, opted in per file).
-          include: ["packages/**/*.test.ts", "packages/**/*.test.tsx", "tools/**/*.test.ts"],
-          exclude: ["**/node_modules/**", "packages/cli/src/cmd-estate.test.ts"],
+          isolate: true,
+          // `*.test.tsx` is the console UI's React tests (happy-dom, opted in per file);
+          // ISOLATED_TEST_FILES use vi.mock, vi.stubEnv, or vi.useFakeTimers.
+          include: ["packages/**/*.test.tsx", ...ISOLATED_TEST_FILES],
+          exclude: ["**/node_modules/**"],
         },
       },
       {

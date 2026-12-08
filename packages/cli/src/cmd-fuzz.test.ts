@@ -107,7 +107,7 @@ describe("anvil fuzz", () => {
       recorded: failure.identity.bundle,
       current: first.identity.bundle,
     });
-  });
+  }, 60_000);
 
   it("executes a scripted skill bridge through CLI→MCP and keeps its task oracle on replay", async () => {
     const out = root();

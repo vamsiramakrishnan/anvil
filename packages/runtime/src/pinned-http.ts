@@ -111,7 +111,7 @@ export async function requestPinnedJson(
   const text = new TextDecoder().decode(bytes.body);
   const json = limits.statusOnly ? undefined : JSON.parse(text);
   return {
-    response: new Response(limits.statusOnly ? null : bytes.body, {
+    response: new Response(limits.statusOnly ? null : (bytes.body as Uint8Array<ArrayBuffer>), {
       status: bytes.status,
       statusText: bytes.statusText,
       headers: bytes.headers,
