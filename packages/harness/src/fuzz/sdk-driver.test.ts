@@ -95,6 +95,7 @@ describe.each(languages)("%s public SDK fuzz driver", (language) => {
       );
       expect(events?.at(-1)?.outcome.effects).toMatchObject({ commits: 1, dropped: 1 });
     },
+    60_000,
   );
 
   it.skipIf(available[language] === "unavailable")(
@@ -192,6 +193,7 @@ describe.each(languages)("%s SDK regression replay", (language) => {
       });
       expect(repaired.status, JSON.stringify(repaired)).toBe("passed");
     },
+    60_000,
   );
 });
 

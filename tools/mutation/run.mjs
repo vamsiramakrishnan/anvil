@@ -35,6 +35,7 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createVitest } from "vitest/node";
 import { resolveMutationImpact } from "./impact.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -150,15 +151,25 @@ function gitIsClean(file) {
 // the cost was a red build rather than a fake pass — but a gate whose whole
 // purpose is to distrust self-reported success has no business reading a human
 // display. `numTotalTests` is a contract; the summary line is a rendering.
-function runTests(testFiles, timeoutMs) {
+function runTests(testFiles, timeoutMs, { bail = false } = {}) {
   return new Promise((resolve) => {
     const reportPath = join(
       tmpdir(),
       `anvil-mutation-${process.pid}-${runCounter++}.json`,
     );
+    const vitestArgs = [
+      "run",
+      "--root",
+      ".",
+      "--reporter=default",
+      "--reporter=json",
+      `--outputFile.json=${reportPath}`,
+    ];
+    if (bail) vitestArgs.push("--bail=1");
+    vitestArgs.push(...testFiles);
     const child = spawn(
       VITEST,
-      ["run", "--root", ".", "--reporter=default", "--reporter=json", `--outputFile.json=${reportPath}`, ...testFiles],
+      vitestArgs,
       {
         cwd: ROOT,
         env: { ...process.env, CI: "1" },
@@ -203,6 +214,66 @@ function runTests(testFiles, timeoutMs) {
       resolve({ ok: !timedOut && code === 0, collected, testResults, timedOut, output });
     });
   });
+}
+
+function canRunInProcess(mutant) {
+  return typeof mutant.timeoutSeconds !== "number" && mutant.file.endsWith(".ts");
+}
+
+function invalidateInProcess(v, absPath) {
+  const norm = absPath.replace(/\\/g, "/");
+  v.invalidateFile(norm);
+  v.watcher?.invalidates?.add(norm);
+}
+
+async function runInProcess(v, testFiles, timeoutMs) {
+  v.state.filesMap.clear();
+  v.state.idMap.clear();
+  v.state.clearErrors();
+
+  const specs = await v.getRelevantTestSpecifications(testFiles);
+  if (specs.length === 0) return { fallback: true, reason: "no specs resolved" };
+  const targetIds = new Set(specs.map((s) => s.moduleId));
+
+  let timer = null;
+  const timeoutPromise = new Promise((resolve) => {
+    timer = setTimeout(() => resolve({ timedOut: true }), timeoutMs);
+  });
+
+  try {
+    const race = await Promise.race([
+      v.runTestSpecifications(specs, false).then((res) => ({ timedOut: false, res })),
+      timeoutPromise,
+    ]);
+    if (race.timedOut) {
+      v.cancelCurrentRun?.("timeout");
+      return { fallback: true, timedOut: true, reason: "in-process timeout" };
+    }
+
+    const { res } = race;
+    const modules = (res.testModules ?? []).filter((m) => m && targetIds.has(m.moduleId));
+    if (modules.length === 0) return { fallback: true, reason: "no target modules reported" };
+
+    let collected = 0;
+    let failed = Array.isArray(res.unhandledErrors) && res.unhandledErrors.length > 0;
+    for (const mod of modules) {
+      if (typeof mod.state === "function" && mod.state() === "failed") failed = true;
+      const tests = mod.children?.allTests ? [...mod.children.allTests()] : [];
+      collected += tests.length;
+      for (const t of tests) {
+        if (typeof t.result === "function" && t.result()?.state === "failed") failed = true;
+      }
+    }
+
+    if (collected === 0) return { fallback: true, reason: "collected 0" };
+    // Fail-closed: any apparent survivor must be confirmed by a fresh detached subprocess.
+    if (!failed) return { fallback: true, reason: "verify survivor in subprocess" };
+    return { ok: false, collected, timedOut: false, fallback: false };
+  } catch (err) {
+    return { fallback: true, reason: err instanceof Error ? err.message : String(err) };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 function tail(output, lines = 25) {
@@ -317,46 +388,83 @@ if (!baseRes.ok || redBaselines.length > 0) {
 const survivors = [];
 const misapplied = [];
 let killed = 0;
+let vitest = null;
 
 console.log(`\nMutants: ${mutants.length}`);
-for (const m of mutants) {
-  const path = join(ROOT, m.file);
-  const original = readFileSync(path, "utf8");
-  const matches = countOccurrences(original, m.find);
-  if (matches !== 1) {
-    console.log(`  ERROR ${m.id} — \`find\` matched ${matches} times (expected exactly 1)`);
-    misapplied.push({ id: m.id, matches });
-    continue;
-  }
+try {
+  for (const m of mutants) {
+    const path = join(ROOT, m.file);
+    const original = readFileSync(path, "utf8");
+    const matches = countOccurrences(original, m.find);
+    if (matches !== 1) {
+      console.log(`  ERROR ${m.id} — \`find\` matched ${matches} times (expected exactly 1)`);
+      misapplied.push({ id: m.id, matches });
+      continue;
+    }
 
-  inFlight = { path, original };
-  let res;
-  try {
-    writeFileSync(path, original.replace(m.find, m.replace));
-    // A mutant known to hang declares its own shorter budget. The default has
-    // to be generous enough for the slowest honest run on a contended runner;
-    // a mutant we already expect to wedge only needs long enough to prove it,
-    // and charging the full default for it dominated the gate's wall clock.
-    res = await runTests(m.tests, m.timeoutSeconds ? m.timeoutSeconds * 1000 : args.timeoutMs);
-  } finally {
-    restore();
-  }
+    inFlight = { path, original };
+    let res;
+    try {
+      writeFileSync(path, original.replace(m.find, m.replace));
+      // A mutant known to hang declares its own shorter budget. The default has
+      // to be generous enough for the slowest honest run on a contended runner;
+      // a mutant we already expect to wedge only needs long enough to prove it,
+      // and charging the full default for it dominated the gate's wall clock.
+      if (canRunInProcess(m)) {
+        if (!vitest) {
+          vitest = await createVitest("test", {
+            root: ROOT,
+            watch: false,
+            bail: 1,
+            reporters: [],
+            silent: true,
+          });
+          await vitest.standalone();
+        }
+        invalidateInProcess(vitest, path);
+        const inProc = await runInProcess(vitest, m.tests, args.timeoutMs);
+        if (inProc.fallback) {
+          if (inProc.timedOut) {
+            await vitest.close().catch(() => {});
+            vitest = null;
+          }
+          res = await runTests(m.tests, args.timeoutMs, { bail: true });
+        } else {
+          res = inProc;
+        }
+      } else {
+        res = await runTests(
+          m.tests,
+          m.timeoutSeconds ? m.timeoutSeconds * 1000 : args.timeoutMs,
+          { bail: true },
+        );
+      }
+    } finally {
+      restore();
+      if (vitest) invalidateInProcess(vitest, path);
+    }
 
-  if (res.timedOut) {
-    // The baseline for this set completed, so the hang is the mutation's doing.
-    // A control whose removal wedges the process is noticed about as loudly as
-    // a control can be.
-    killed++;
-    console.log(`  killed ${m.id} (hung — deleting this control blocks forever)`);
-  } else if (res.collected === 0) {
-    console.log(`  ERROR ${m.id} — the declared tests collected nothing`);
-    misapplied.push({ id: m.id, reason: "no tests collected" });
-  } else if (res.ok) {
-    console.log(`  LIVED ${m.id}`);
-    survivors.push(m);
-  } else {
-    killed++;
-    console.log(`  killed ${m.id}`);
+    if (res.timedOut) {
+      // The baseline for this set completed, so the hang is the mutation's doing.
+      // A control whose removal wedges the process is noticed about as loudly as
+      // a control can be.
+      killed++;
+      console.log(`  killed ${m.id} (hung — deleting this control blocks forever)`);
+    } else if (res.collected === 0) {
+      console.log(`  ERROR ${m.id} — the declared tests collected nothing`);
+      misapplied.push({ id: m.id, reason: "no tests collected" });
+    } else if (res.ok) {
+      console.log(`  LIVED ${m.id}`);
+      survivors.push(m);
+    } else {
+      killed++;
+      console.log(`  killed ${m.id}`);
+    }
+  }
+} finally {
+  if (vitest) {
+    await vitest.close().catch(() => {});
+    vitest = null;
   }
 }
 
@@ -384,4 +492,5 @@ if (survivors.length > 0) {
   console.error("\nEither the control is load-bearing and needs a test, or it is dead and should go.");
 }
 
+process.exitCode = 0;
 process.exit(survivors.length + misapplied.length > 0 ? 1 : 0);

@@ -4,6 +4,7 @@
     "target": "ES2023",
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "customConditions": ["@anvil/source"],
     "lib": ["ES2023"],
     "types": ["node"],
     "declaration": true,

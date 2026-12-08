@@ -3,11 +3,10 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
+      "env": ["ANVIL_BUILD_DTS"],
       "outputs": ["dist/**"]
     },
-    "typecheck": {
-      "dependsOn": ["^build"]
-    },
+    "typecheck": {},
     // `^build` builds a package's DEPENDENCIES, not the package itself, so
     // turbo is free to run `<pkg>#build` while `<pkg>#test` already runs. A
     // test that spawns a child importing its own package's dist then dies

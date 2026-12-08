@@ -17,7 +17,7 @@ function commit(): string | null {
 export default defineConfig({
   entry: ["src/index.ts", "src/bin-anvil.ts"],
   format: ["esm"],
-  dts: true,
+  dts: process.env.ANVIL_BUILD_DTS === "1",
   clean: true,
   sourcemap: true,
   target: "es2023",
