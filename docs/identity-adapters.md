@@ -176,7 +176,7 @@ Gemini Enterprise sends its service-agent ID token in `X-Serverless-Authorizatio
 
 IAP assertions use IAP keys and backend audiences, not Google's ordinary OIDC JWKS. Plain identity headers are ignored. An IAP assertion cannot become an RFC 8693 subject token. The IAP mode does not advertise IAP as an OAuth authorization server: it is for IAP-aware internal clients, not a substitute for Gemini Enterprise's OAuth connector flow. Gemini Enterprise custom MCP connectors should use the JWT or introspection profile matching their supported OAuth client setup.
 
-The Cloud Run policy adapter authenticates using `google-auth-library` ADC. It pins the endpoint and audience, rejects redirects, bounds response size and obeys the authorization deadline. Local ADC works where it can mint the required ID token (for example service-account impersonation); no key file is required. Grant IAM separately; profile generation does not provision permissions or Google resources.
+The Cloud Run policy adapter authenticates using `google-auth-library` ADC. It pins the endpoint and audience, rejects redirects, bounds response size and obeys the authorization deadline. Local ADC works where it can mint the required ID token (for example service-account impersonation); no key file is required. Its token requests use Node's built-in fetch: behind an outbound proxy, start Node with `NODE_USE_ENV_PROXY=1` so `HTTPS_PROXY` is applied; without it the request is refused rather than sent around the proxy. Client certificates for these requests are not supported. Grant IAM separately; profile generation does not provision permissions or Google resources.
 
 ## SiteMinder and custom policy services
 

@@ -1,0 +1,8 @@
+{
+  "name": "node-fetch",
+  "version": "0.0.0-anvil",
+  "private": true,
+  "description": "Stand-in for node-fetch on Node's built-in fetch. gaxios (via google-auth-library) is its only user; node-fetch keeps credentials on a redirect to another port of the same host and has no fixed release.",
+  "main": "./index.js",
+  "exports": { ".": "./index.js" }
+}

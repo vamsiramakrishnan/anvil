@@ -50,7 +50,7 @@
   },
   "devDependencies": {
     "@anvil/test-support": "workspace:*",
-    "fflate": "^0.8.3",
+    "fflate": "^0.8.4",
     "tsup": "^8.5.0",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"

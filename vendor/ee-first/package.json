@@ -1,0 +1,8 @@
+{
+  "name": "ee-first",
+  "version": "0.0.0-anvil",
+  "private": true,
+  "description": "Stand-in for the unmaintained ee-first. on-finished (via express, which the MCP SDK installs) is its only user.",
+  "main": "./index.js",
+  "exports": { ".": "./index.js" }
+}
