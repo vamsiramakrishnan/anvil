@@ -2344,16 +2344,6 @@
       ]
     },
     {
-      "id": "vendor/domexception-is-native",
-      "file": "vendor/node-domexception/index.js",
-      "control": "The node-domexception stand-in exports Node's own DOMException. Export anything else and fetch-blob throws errors that are not DOMExceptions, which callers matching on the type would miss.",
-      "find": "module.exports = globalThis.DOMException;",
-      "replace": "module.exports = Error;",
-      "tests": [
-        "packages/runtime/src/vendor-stand-ins.test.ts"
-      ]
-    },
-    {
       "id": "air/hash-canonical-key-order",
       "file": "packages/air/src/hash.ts",
       "control": "hashCanonical sorts non-index object keys lexicographically so stored contract and operation digests remain stable across property orderings. Reverse key sorting and every multi-key canonical hash silently drifts.",
@@ -2514,6 +2504,36 @@
       "replace": "  projected.title = descriptor.title ?? null;",
       "tests": [
         "packages/air/src/descriptor-digest.vectors.test.ts"
+      ]
+    },
+    {
+      "id": "vendor/node-fetch-refuses-agents",
+      "file": "vendor/node-fetch/index.js",
+      "control": "The node-fetch stand-in refuses a request that carries an http(s) Agent, because Node's built-in fetch would ignore it. Let it through and a request meant for a proxy or a client certificate is sent directly, without either.",
+      "find": "  if (agent != null && !(agent.proxy && nodeAppliesEnvProxy())) {",
+      "replace": "  if (false) {",
+      "tests": [
+        "packages/runtime/src/vendor-stand-ins.test.ts"
+      ]
+    },
+    {
+      "id": "vendor/node-fetch-proxy-needs-env-proxy",
+      "file": "vendor/node-fetch/index.js",
+      "control": "A proxy agent is let through only when Node itself applies the proxy environment (NODE_USE_ENV_PROXY=1). Let every proxy agent through and, with HTTPS_PROXY set but Node not applying it, Google auth requests bypass the proxy silently.",
+      "find": "!(agent.proxy && nodeAppliesEnvProxy())",
+      "replace": "!agent.proxy",
+      "tests": [
+        "packages/runtime/src/vendor-stand-ins.test.ts"
+      ]
+    },
+    {
+      "id": "vendor/ee-first-removes-listeners",
+      "file": "vendor/ee-first/index.js",
+      "control": "The ee-first stand-in removes every listener once the first event fires. Leave them attached and on-finished calls back again for each later event, and the listeners leak on long-lived sockets.",
+      "find": "        cancel();\n",
+      "replace": "",
+      "tests": [
+        "packages/runtime/src/vendor-stand-ins.test.ts"
       ]
     }
   ]

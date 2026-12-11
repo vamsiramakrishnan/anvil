@@ -51,12 +51,17 @@
       "body-parser@>=2.0.0 <2.4.0": "^2.4.0",
       "hono@>=4.0.0 <4.13.16": "^4.13.16",
       "@hono/node-server@>=2.0.0 <2.1.6": "^2.1.6",
-      "undici@>=8.0.0 <8.12.4": "^8.12.4",
+      "cross-spawn@>=7.0.0 <7.1.1": "^7.1.1",
+      "js-yaml@>=4.0.0 <4.3.3": "^4.3.3",
+      "css-select@>=6.0.0 <7.0.0": "^7.0.0",
+      "css-what@>=7.0.0 <8.1.0": "^8.1.0",
+      "undici@>=8.0.0 <8.14.1": "^8.14.1",
       "jsdom": "-",
       "require-from-string": "-",
       "zod-to-json-schema": "link:./vendor/zod-to-json-schema",
       "buffer-equal-constant-time": "link:./vendor/buffer-equal-constant-time",
-      "node-domexception": "link:./vendor/node-domexception"
+      "node-fetch": "link:./vendor/node-fetch",
+      "ee-first": "link:./vendor/ee-first"
     }
   }
 }
