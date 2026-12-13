@@ -1,71 +1,109 @@
 ---
 title: Quickstart
-description: Compile the payments fixture, inspect one mutation, observe a policy refusal, and verify the generated MCP surface.
+description: Give a support agent one payment lookup tool. Test it against a mock and see which checks block a refund in a separate bundle.
 sidebar:
   order: 2
 ---
 
-This guide produces one verified local bundle. It dry-runs the example mutation
-and sends self-test traffic only to a generated local mock. It needs no
-credentials and contacts no external service.
+“Did this payment go through?” Give support one lookup tool to answer that
+question. Then test the refund rules for billing. Both use the same API.
 
-If your starting point is application-server, .NET, or broker configuration,
-use [legacy inventory](/anvil/guides/legacy-inventory/) instead.
+## Run the example
 
-## Prerequisite
-
-Complete [Install Anvil](/anvil/cookbooks/install-anvil/). Then confirm the CLI
-from the repository root:
+Use Git, Node.js 22.23.4+ and Corepack. If you already followed
+[Install Anvil](/anvil/cookbooks/install-anvil/), skip to the results.
 
 ```bash
-pnpm anvil --version
+git clone https://github.com/vamsiramakrishnan/anvil.git
+cd anvil
+corepack pnpm install --frozen-lockfile
+corepack pnpm try:payments
 ```
 
-## 1. Compile and inspect
+The last command builds the CLI and creates two bundles in a new directory
+under `generated/`. All API traffic goes to a local mock. No credentials are
+needed. Look for these results in the output.
 
-Run the complete first path:
+```text
+1 of 4 operations available. Only payment lookup is callable.
+MCP lookup against the local mock passed 4 checks, skipped 1.
+Refund blocked twice (confirmation_required, idempotency_required).
+With confirmation and a key, Anvil planned POST /payments/pay_123/refunds. No refund sent.
+```
+
+In the printed `lookup` directory, open `skill/SKILL.md` for the agent's
+instructions and `sdk/manifest.json` for the generated methods. The report
+`selftest.report.json` shows which tools the MCP server exposed, a successful
+round trip, how a 404 maps to an error, and a retry after a 503. It skips the
+mutation check because this bundle has no writes.
+
+## 1. Reproduce the lookup
+
+The [lookup profile](https://github.com/vamsiramakrishnan/anvil/blob/main/examples/payments/lookup.profile.yaml)
+selects `getPayment` and pins the parsed content of the sample OpenAPI
+document. A change to the contract requires a fresh review. From the repository
+root, compile to a stable path and preview a request.
+
+```bash
+corepack pnpm anvil compile examples/payments/openapi.yaml \
+  --profile examples/payments/lookup.profile.yaml \
+  --service payments --out generated/lookup
+corepack pnpm anvil run generated/lookup catalog --json
+corepack pnpm anvil run generated/lookup payments get \
+  --payment-id pay_123 --mcp direct --dry-run
+```
+
+The catalog contains only `payments.payments.get`. The preview shows
+`GET /payments/pay_123`. No upstream request is sent.
+
+The examples use approvals without
+[operation digests](/anvil/reference/adr/0032-operation-approval-digest/).
+The `approval/legacy_missing_digest` warning in `air.yaml` means the example
+pins the source but leaves the compiled operation unbound. For your own API,
+review the generated operation and bind approval to its digest before release.
+
+If you also have the AIPlex CLI, preview which tools qualify for its MCP gateway.
+
+```bash
+aiplex mcp anvil payments --manifest generated/lookup/sdk/manifest.json
+```
+
+Expect one eligible read, `payments_get_payment`. This offline preview grants
+no access. [AIPlex setup](https://github.com/vamsiramakrishnan/aiplex/blob/v1.2.1/docs/anvil-mcp.md)
+covers the separate HTTPS endpoint, credentials, caller permissions and quotas.
+
+## 2. Inspect a separate refund bundle
+
+The full example manifest approves all four operations. Keep this bundle
+separate from the support agent's lookup bundle.
 
 ```bash
 export ANVIL_BUNDLE=generated/quickstart-payments
-
-pnpm anvil compile examples/payments/openapi.yaml \
+corepack pnpm anvil compile examples/payments/openapi.yaml \
   --manifest examples/payments/anvil.yaml \
-  --service payments \
-  --out "$ANVIL_BUNDLE"
-
-pnpm anvil status "$ANVIL_BUNDLE"
-pnpm anvil inspect "$ANVIL_BUNDLE"
+  --service payments --out "$ANVIL_BUNDLE"
+corepack pnpm anvil status "$ANVIL_BUNDLE"
+corepack pnpm anvil inspect "$ANVIL_BUNDLE"
 ```
 
-Expected state:
+`status` shows the next step and any missing evidence. In the inspection,
+find `payments.refunds.create`. The example marks this call as irreversible
+and requires both confirmation and a caller-supplied idempotency key.
 
-- `compile` creates the bundle;
-- `status` reports its release state and next safe action; and
-- `inspect` shows the operation id, generated names, effect, risk,
-  idempotency, confirmation, auth, and approval state.
+## 3. Observe the refusal
 
-Find `payments.refunds.create`. The fixture declares it as a financial,
-irreversible mutation. It requires confirmation and a caller-supplied
-idempotency key.
-
-The example manifest is intentionally reviewed. A new API will usually contain
-`review_required` operations. Compilation does not approve them.
-
-## 2. Observe the refusal
-
-Omit confirmation and the idempotency key:
+Try to preview a refund without those inputs.
 
 ```bash
-pnpm anvil run "$ANVIL_BUNDLE" refunds create \
+corepack pnpm anvil run "$ANVIL_BUNDLE" refunds create \
   --payment-id pay_123 \
   --amount 4200 \
   --currency usd \
   --reason duplicate_charge \
-  --dry-run
+  --mcp direct --dry-run --json
 ```
 
-The error contains these stable fields. It also includes a message, operation
-id, and trace id.
+The CLI exits with code 3. The error includes these fields.
 
 ```json
 {
@@ -78,33 +116,34 @@ id, and trace id.
 }
 ```
 
-The call fails before request construction and network access. `--dry-run`
-does not bypass policy. It prevents execution after policy checks pass.
+Try again with only `--confirm` added. The next refusal is
+`idempotency_required`. The CLI checks policy even on a dry run.
 
-## 3. Satisfy the policy
+## 4. Preview the request
 
-Supply explicit intent and a stable deduplication key:
+Supply both required inputs.
 
 ```bash
-pnpm anvil run "$ANVIL_BUNDLE" refunds create \
+corepack pnpm anvil run "$ANVIL_BUNDLE" refunds create \
   --payment-id pay_123 \
   --amount 4200 \
   --currency usd \
   --reason duplicate_charge \
   --idempotency-key refund-pay_123-001 \
   --confirm \
-  --dry-run
+  --mcp direct --dry-run --json
 ```
 
-Expected result: a redacted request plan containing the method, URL, headers,
-body, retry posture, and confirmation state. No request is sent.
+The plan shows `POST /payments/pay_123/refunds` and `idempotencyKeyPresent: true`.
+Anvil sends no refund. Before enabling retries on a real write, verify that the
+upstream service honors the key and understand how long it retains it.
 
-## 4. Verify the generated MCP path
+## 5. Verify the generated MCP path
 
 ```bash
-pnpm anvil certify "$ANVIL_BUNDLE"
-pnpm anvil selftest "$ANVIL_BUNDLE"
-pnpm anvil status "$ANVIL_BUNDLE"
+corepack pnpm anvil certify "$ANVIL_BUNDLE"
+corepack pnpm anvil selftest "$ANVIL_BUNDLE"
+corepack pnpm anvil status "$ANVIL_BUNDLE"
 ```
 
 `certify` checks that generated artifacts agree with AIR. `selftest` starts the
@@ -132,19 +171,19 @@ For the complete release gate, also run `conformance` and `simulate`. See
 
 Do not patch these files. Change the source contract or manifest and recompile.
 
-## 5. Compile your contract
+## 6. Compile your contract
 
-Use `agentify` for an unfamiliar input:
+Replace `path/to/spec` with your contract.
 
 ```bash
-pnpm anvil agentify path/to/spec \
+corepack pnpm anvil agentify path/to/spec \
   --service inventory \
   --out generated/inventory
 
-pnpm anvil status generated/inventory
-pnpm anvil inspect generated/inventory
-pnpm anvil assess generated/inventory
-pnpm anvil lint generated/inventory
+corepack pnpm anvil status generated/inventory
+corepack pnpm anvil inspect generated/inventory
+corepack pnpm anvil assess generated/inventory
+corepack pnpm anvil lint generated/inventory
 ```
 
 `agentify` captures, compiles, assesses, and proposes capability groups. It
@@ -154,15 +193,11 @@ approvals in a reviewed manifest are preserved.
 If a required fact is missing, add it to a reviewed
 [Anvil manifest](/anvil/guides/manifest/) and recompile.
 
-## Remove the generated bundle
+## Clean up
 
-```bash
-rm -rf "$ANVIL_BUNDLE"
-unset ANVIL_BUNDLE
-```
-
-The content-addressed source snapshot remains under `.anvil/sources` for reuse
-and provenance.
+Remove only the directories created during this tutorial under `generated/`.
+The source snapshot stays under `.anvil/sources` for reuse. Run
+`unset ANVIL_BUNDLE` to clear the shell variable.
 
 ## Continue by task
 

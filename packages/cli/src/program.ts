@@ -72,7 +72,7 @@ export function createAnvilProgram(deps: AnvilCliDeps = {}): Command {
 
   const program = new Command("anvil");
   program
-    .description("anvil — an agent toolchain compiler")
+    .description("Make legacy APIs agent-ready. Expose one call or build an action across systems.")
     .version(
       VERSION,
       "-V, --version",
@@ -88,7 +88,7 @@ export function createAnvilProgram(deps: AnvilCliDeps = {}): Command {
     })
     .addHelpText(
       "after",
-      "\nQuick start:\n  anvil agentify examples/payments/openapi.yaml --out ./payments\n  anvil inspect ./payments\n  anvil console ./payments\n\nRun `anvil <command> --help` for usage. The CLI, MCP server, and skill\nare all generated from one AIR model. No drift.",
+      "\nQuick start:\n  anvil agentify examples/payments/openapi.yaml --out ./payments\n  anvil inspect ./payments\n  anvil console ./payments\n\nRun `anvil <command> --help` for usage.\nGenerate a CLI, an MCP server, a skill and typed SDKs from reviewed contracts.",
     );
 
   // Lifecycle order: discovery → review → quality → gates → operations.

@@ -1,7 +1,13 @@
 # Anvil documentation
 
-Start with the input you have and the result you need. Compilation, review,
-local verification, and deployed execution are separate stages.
+**Make legacy APIs agent-ready.** Start with OpenAPI, SOAP/WSDL or OData.
+Choose what agents can do. Generate a CLI, an MCP server, a skill and typed
+SDKs from the same reviewed contract.
+
+- [Give support one lookup tool](../apps/docs/src/content/docs/start/quickstart.md).
+  Test what blocks an unconfirmed refund.
+- [Build a returns tool across three systems](business-capabilities.md).
+  Check an order, issue a refund and open a case in one agent call.
 
 ## Run one integration
 

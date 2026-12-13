@@ -1,0 +1,13 @@
+# Only the example contract reviewed for this local tutorial may use this approval.
+profile: payment-lookup
+source:
+  content_sha256: sha256:24a0ea3cb143ec912f1e9e3fa798a9024e20a81143b7f96b1d0b0be56cc1cc00
+select:
+  - operation_id: getPayment
+    method: get
+approve:
+  reviewed_by: payments-fixture@example.test
+  reason: Permit a lookup by payment ID in the local example.
+  select:
+    - operation_id: getPayment
+      method: get

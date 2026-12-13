@@ -281,7 +281,7 @@ describe("run pass-through", () => {
     expect(code).toBe(0);
     // The generated tool's contract help, not the anvil builder help.
     expect(io.text()).toContain("payments refunds create");
-    expect(io.text()).not.toContain("agent toolchain compiler");
+    expect(io.text()).not.toContain(createAnvilProgram().description());
   });
 
   it("forwards unknown tool flags verbatim (--schema)", async () => {

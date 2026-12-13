@@ -1,7 +1,7 @@
 {
   "name": "@anvil/cli",
   "version": "0.1.0",
-  "description": "The anvil CLI and the shared engine that drives every generated tool CLI.",
+  "description": "Make legacy APIs agent-ready. Turn approved calls across systems into one business action. Generate a CLI, an MCP server, a skill and typed SDKs.",
   "type": "module",
   "engines": {
     "node": ">=22.19.0"

@@ -2,7 +2,7 @@
   "name": "@anvil/workspace",
   "version": "0.1.0",
   "private": true,
-  "description": "Anvil makes legacy APIs agent-ready: it compiles API contracts into aligned CLI, MCP, SDK, skill, hook, test, and deployment artifacts from one reviewed model.",
+  "description": "Make legacy APIs agent-ready. Turn approved calls across systems into one business action. Generate a CLI, an MCP server, a skill and typed SDKs.",
   "type": "module",
   "packageManager": "pnpm@10.33.0",
   "engines": {
@@ -24,6 +24,7 @@
     "typecheck": "turbo run typecheck",
     "deadcode": "knip",
     "docs:check": "pnpm --filter @anvil/docs check",
+    "try:payments": "turbo run build --filter=@anvil/cli --output-logs=errors-only && node examples/payments/try.mjs",
     "anvil": "node packages/cli/dist/bin-anvil.js",
     "clean": "turbo run clean && rm -rf node_modules",
     "coverage": "vitest run --coverage --coverage.provider=v8 --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.include=\"packages/*/src/**\" --coverage.exclude=\"**/*.test.ts\" --coverage.reportsDirectory=./coverage-report --exclude=\"**/cookbook*.test.ts\""

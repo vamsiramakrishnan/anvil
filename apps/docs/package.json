@@ -5,7 +5,7 @@
   "engines": {
     "node": ">=22.23.4"
   },
-  "description": "Anvil's documentation website — Astro + Starlight, content synced from the repo's canonical docs/ and skills/ (this app is presentation only).",
+  "description": "Make legacy APIs agent-ready. Start with a payment lookup, then build a returns tool across orders, billing and support.",
   "scripts": {
     "sync": "node scripts/sync-content.mjs",
     "sync:check": "node scripts/sync-content.mjs --dry-run",

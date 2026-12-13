@@ -1,6 +1,6 @@
 ---
-title: How Anvil works
-description: See how Anvil turns an API contract and reviewed policy into agent tools with one runtime contract.
+title: Make legacy APIs agent-ready.
+description: Make legacy APIs agent-ready. Turn approved calls across systems into one business action. Generate a CLI, an MCP server, a skill and typed SDKs.
 sidebar:
   order: 1
 ---
@@ -8,25 +8,21 @@ sidebar:
 import WhichSurfaceDiagram from '../../../components/diagrams/WhichSurfaceDiagram.astro';
 import LifecycleDiagram from '../../../components/diagrams/LifecycleDiagram.astro';
 
-Anvil compiles API contracts into agent-facing tools.
+**Build an agent-computer interface for the APIs you already run.**
 
-The API contract gives Anvil transport facts: paths, methods, fields, schemas, and auth schemes. It usually does not tell Anvil whether a call moves money, can be retried, needs confirmation, or is approved for agent use.
+Start with OpenAPI, SOAP/WSDL or OData. Expose a single lookup or combine
+calls across systems into one business action. Set confirmation and retry
+rules. Anvil generates a CLI, an MCP server, a skill and typed SDKs.
 
-You supply those missing facts in a reviewed manifest.
+## Keep refunds out of support tools
 
-```text
-API contract + reviewed manifest -> AIR -> CLI / MCP / SDKs / skill / hooks
-```
+Support needs to answer “Did this payment go through?” Give it only
+`GET /payments/{payment_id}`. Billing also needs
+`POST /payments/{payment_id}/refunds`.
 
-AIR is the Anvil Intermediate Representation. Every generated surface comes from it.
-
-## Follow one operation
-
-Take `POST /refunds`.
-
-The API contract can prove the request and response shape. It cannot prove that retrying the call will not create a second refund.
-
-Put that policy in the manifest:
+The API contract tells you how to send a refund. Before allowing retries,
+verify that the service uses the idempotency key to prevent duplicate refunds.
+Record that rule in the manifest alongside the confirmation requirement.
 
 ```yaml
 operations:
@@ -43,15 +39,22 @@ operations:
       reason: This operation moves money and cannot be reversed.
 ```
 
-Anvil then:
+With the operation approved, the CLI, MCP server and SDKs all require the
+key and confirmation. The [quickstart](/anvil/start/quickstart/) demonstrates
+each refusal without sending a refund.
 
-1. captures the exact source bytes;
-2. combines source facts and reviewed facts in AIR;
-3. validates effect, retry, confirmation, auth, and approval together;
-4. generates each surface from AIR; and
-5. checks the same policy again at runtime before network access.
+## Give a returns agent one action
 
-The result is simple: the refund has the same name, schema, confirmation rule, and idempotency rule everywhere.
+An agent can call `complete_return` with the order reference and refund
+amount. Behind that one call, the gateway runs three steps you define.
+
+1. Ask the order service for the purchase and check eligibility.
+2. Pass the payment ID from the order to billing for the refund.
+3. Open a support case and return the refund and case references.
+
+If billing confirms the refund but support stops responding, Anvil reports
+the refund as complete and flags the case for reconciliation.
+[Inspect the example and its recovery rules](/anvil/guides/business-capabilities/).
 
 ## One operation, several ways to call it
 
@@ -65,13 +68,13 @@ The result is simple: the refund has the same name, schema, confirmation rule, a
 | Skill | Agent | Describes setup, capabilities, constraints, errors, and examples |
 | Harness hooks | Coding harness | Refuses or escalates earlier in the call path |
 
-These are generated views of one contract. They are not separate integrations.
+Anvil combines the API contract and your decisions in AIR, the Anvil
+Intermediate Representation. To change a rule across every tool, edit the
+contract or manifest and compile again.
 
-Do not edit generated files. Change the source contract or manifest and compile again.
+## Which calls can an agent make?
 
-## Approval controls exposure
-
-Classification says what an operation does. Approval says whether it may be called.
+Only approved operations are callable. Review what each operation changes before approving it.
 
 <LifecycleDiagram />
 
@@ -83,9 +86,7 @@ Classification says what an operation does. Approval says whether it may be call
 | `blocked` | A known condition prevents approval |
 | `deprecated` | The operation remains recorded but is removed from normal use |
 
-Only `approved` operations are callable.
-
-Names are not evidence. `getTransferStatus` may still mutate state. HTTP methods are not enough either. Review the operation before approving it.
+A name like `getTransferStatus` can hide a write. Verify the behavior with the API owner.
 
 ## Runtime rules
 
@@ -98,19 +99,15 @@ Names are not evidence. `getTransferStatus` may still mutate state. HTTP methods
 | Host is outside the reviewed allowlist | Return `policy_denied` |
 | A hook is unavailable | Enforce the rule in the runtime |
 
-Hooks improve feedback. They are not the trust boundary. The runtime owns the final validation, auth, idempotency, retry, host, and execution checks.
+Hooks can flag errors early. The runtime enforces the rules even when a hook is missing.
 
 ## What a bundle contains
 
-`anvil compile` writes three kinds of artifact:
+A bundle holds the contract, review decisions and generated files. Each
+verification command adds a record tied to the bundle hash. Run
+`anvil status <bundle>` to see which checks remain.
 
-1. **Contract:** AIR, source identity, evidence, catalogs, and policy.
-2. **Generated surfaces:** CLI, MCP, SDKs, skill, hooks, mocks, evaluations, target kits, and deployment inputs.
-3. **Assurance:** certification, self-test, conformance, simulation, and publication records tied to the bundle hash.
-
-Run `anvil status <bundle>` when you return to a bundle. It reports the first action still required.
-
-## Evidence is tied to bytes
+## Verify the generated tools
 
 | Command | Question |
 | --- | --- |
@@ -121,7 +118,7 @@ Run `anvil status <bundle>` when you return to a bundle. It reports the first ac
 
 Each record names the bundle hash it tested. Change the bundle and the record is stale.
 
-`anvil publish` requires current evidence and creates an operator plan. It does not deploy.
+With current evidence, `anvil publish` prepares a deployment plan.
 
 ## Pick the right input path
 
@@ -135,19 +132,15 @@ Existing MCP servers use `anvil adopt`. A tool without a clear read-only signal 
 
 Anvil parses OpenAPI, Swagger, GraphQL SDL, proto3, WSDL, Google Discovery, OData metadata, and Postman collections. Parser support does not imply native wire support. See [source format support](/anvil/guides/source-formats/).
 
-## What Anvil does not do
+## What remains your responsibility
 
-Anvil does not:
+Verify the business meaning of each call, scope credentials and enforce
+authorization upstream. Keep credentials out of generated files. For
+[Branchyard](/anvil/guides/branchyard/), the fleet gateway holds upstream
+credentials and checks grants for each branch. Deployment is separate from
+`anvil publish`.
 
-- invent business meaning;
-- approve uncertain mutations;
-- store production credentials;
-- replace upstream authorization;
-- fetch remote references during local source capture;
-- turn inventory into execution authority; or
-- deploy when `publish` runs.
-
-See the [product boundary](/anvil/concepts/product-boundary/) for the full ownership model.
+See the [product boundary](/anvil/concepts/product-boundary/) for details.
 
 ## Next
 

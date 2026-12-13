@@ -2,7 +2,7 @@
 // future llms.txt endpoints — one source, no hand-mirrored copies.
 export const SITE_TITLE = "Anvil";
 export const SITE_DESCRIPTION =
-  "Make your legacy APIs agent-ready. Anvil compiles REST, SOAP, gRPC, GraphQL, and OData contracts into agent-ready SDKs, a CLI, an MCP server, and a skill from one reviewed model.";
+  "Make legacy APIs agent-ready. Turn approved calls across systems into one business action. Generate a CLI, an MCP server, a skill and typed SDKs.";
 
 // GitHub Pages coordinates. `site` + `base` produce the published URL
 // https://vamsiramakrishnan.github.io/anvil/ and every absolute link the theme
