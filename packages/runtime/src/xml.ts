@@ -39,7 +39,11 @@ export function localName(qname: string): string {
 }
 
 const NAMED_ENTITIES = new Map([
-  ["amp", "&"], ["lt", "<"], ["gt", ">"], ["quot", '"'], ["apos", "'"],
+  ["amp", "&"],
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["apos", "'"],
 ]);
 
 /** Decode the five predefined entities and numeric character references. An
