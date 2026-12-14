@@ -38,13 +38,13 @@ export function localName(qname: string): string {
   return idx >= 0 ? qname.slice(idx + 1) : qname;
 }
 
-const NAMED_ENTITIES: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-};
+const NAMED_ENTITIES = new Map([
+  ["amp", "&"],
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["apos", "'"],
+]);
 
 /** Decode the five predefined entities and numeric character references. An
  *  unknown entity is left verbatim rather than resolved: resolving one would
@@ -63,7 +63,7 @@ function decodeEntities(text: string): string {
         return whole;
       }
     }
-    return NAMED_ENTITIES[body] ?? whole;
+    return NAMED_ENTITIES.get(body) ?? whole;
   });
 }
 
@@ -108,12 +108,12 @@ export function parseXml(source: string, maxDepth = 64): XmlNode {
   };
 
   const readAttrs = (): Record<string, string> => {
-    const attrs: Record<string, string> = {};
+    const attrs: Record<string, string> = Object.create(null);
     for (;;) {
       skipSpace();
       if (i >= n) fail("unterminated tag");
       const c = source[i] as string;
-      if (c === ">" || c === "/") return attrs;
+      if (c === ">" || c === "/") return { ...attrs };
       const name = readName();
       skipSpace();
       if (source[i] !== "=") fail(`attribute '${name}' has no value`);
@@ -245,7 +245,7 @@ export function xmlToValue(node: XmlNode): unknown {
   const attrKeys = Object.keys(node.attrs).filter((k) => k !== "xmlns" && !k.startsWith("xmlns:"));
   if (!hasChildren && attrKeys.length === 0) return node.text;
 
-  const out: Record<string, unknown> = {};
+  const out: Record<string, unknown> = Object.create(null);
   for (const key of attrKeys) out[key] = node.attrs[key];
   for (const child of node.children) {
     const key = localName(child.tag);
@@ -256,7 +256,7 @@ export function xmlToValue(node: XmlNode): unknown {
     else out[key] = [existing, value];
   }
   if (!hasChildren && node.text) out["#text"] = node.text;
-  return out;
+  return { ...out };
 }
 
 /** Serialize a value as the children of an element. Objects become elements,

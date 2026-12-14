@@ -98,6 +98,12 @@ jobs:
       - name: Build
         run: pnpm turbo run build --filter=!@anvil/docs
 
+      - name: Check SOAP fields in the runtime and generated TypeScript client
+        run: node scripts/check-soap-parity.mjs
+
+      - name: Run the payments quickstart
+        run: node examples/payments/try.mjs "$RUNNER_TEMP/anvil-payments"
+
       # This corpus is offline and deterministic, so it remains a per-change
       # gate. Network-backed corpora stay in corpus.yml.
       - name: Gateway-estate differential gate

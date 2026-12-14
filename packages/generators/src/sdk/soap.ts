@@ -104,9 +104,9 @@ function localName(qname: string): string {
   return idx >= 0 ? qname.slice(idx + 1) : qname;
 }
 
-const NAMED_ENTITIES: Record<string, string> = {
-  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'",
-};
+const NAMED_ENTITIES = new Map([
+  ["amp", "&"], ["lt", "<"], ["gt", ">"], ["quot", '"'], ["apos", "'"],
+]);
 
 function decodeEntities(text: string): string {
   if (text.indexOf("&") < 0) return text;
@@ -118,7 +118,7 @@ function decodeEntities(text: string): string {
       if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return whole;
       try { return String.fromCodePoint(code); } catch { return whole; }
     }
-    return NAMED_ENTITIES[body] ?? whole;
+    return NAMED_ENTITIES.get(body) ?? whole;
   });
 }
 
@@ -148,12 +148,12 @@ export function parseXml(source: string, maxDepth = 64): XmlNode {
     while (i < n && /\s/.test(source.charAt(i))) i += 1;
   };
   const readAttrs = (): Record<string, string> => {
-    const attrs: Record<string, string> = {};
+    const attrs: Record<string, string> = Object.create(null);
     for (;;) {
       skipSpace();
       if (i >= n) fail("unterminated tag");
       const c = source.charAt(i);
-      if (c === ">" || c === "/") return attrs;
+      if (c === ">" || c === "/") return { ...attrs };
       const name = readName();
       skipSpace();
       if (source.charAt(i) !== "=") fail("attribute '" + name + "' has no value");
@@ -263,7 +263,7 @@ function xmlToValue(node: XmlNode): unknown {
     (k) => k !== "xmlns" && k.slice(0, 6) !== "xmlns:",
   );
   if (node.children.length === 0 && attrKeys.length === 0) return node.text;
-  const out: Record<string, unknown> = {};
+  const out: Record<string, unknown> = Object.create(null);
   for (const key of attrKeys) out[key] = node.attrs[key];
   for (const child of node.children) {
     const key = localName(child.tag);
@@ -274,7 +274,7 @@ function xmlToValue(node: XmlNode): unknown {
     else out[key] = [existing, value];
   }
   if (node.children.length === 0 && node.text) out["#text"] = node.text;
-  return out;
+  return { ...out };
 }
 
 export function decodeEnvelope(binding: SoapBinding, text: string): unknown {
