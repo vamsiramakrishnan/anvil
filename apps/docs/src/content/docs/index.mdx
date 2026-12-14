@@ -1,15 +1,14 @@
 ---
 title: Anvil
-description: Make your legacy APIs agent-ready. Compile REST, SOAP, gRPC, GraphQL, and OData contracts into agent-ready SDKs, a CLI, an MCP server, and a skill from one reviewed model.
+description: Make legacy APIs agent-ready. Turn approved calls across systems into one business action. Generate a CLI, an MCP server, a skill and typed SDKs.
 hero:
-  title: Make your legacy APIs agent-ready.
+  title: Make legacy APIs agent-ready.
   tagline: >-
-    Bring the REST, SOAP / WSDL, gRPC, GraphQL, or OData contract you already
-    have. Review what an agent may call. Get a skill, a CLI, an MCP server,
-    and client SDKs that all agree, plus a Gemini Enterprise connector kit
-    when you are ready to connect.
+    Give an agent one lookup tool or one action that spans orders, billing
+    and support. Set confirmation and retry rules. Anvil generates a CLI,
+    an MCP server, a skill and typed SDKs.
   actions:
-    - text: Compile the payments example
+    - text: Try the payments example
       link: /anvil/start/quickstart/
       icon: right-arrow
       variant: primary
@@ -22,48 +21,39 @@ hero:
       variant: minimal
 ---
 
-## From API to agent
+## Look up a payment without refund access
 
-1. **Import your API.** Supply a contract and its supporting files.
-2. **Review the operations.** Inspect names, typed inputs, and behavior. Approve
-   the operations agents may call.
-3. **Try a request.** Preview a call, then test the generated tools against a mock.
-4. **Use the output.** Choose the interface your agent or application needs.
-
-The console follows the same flow. Run `pnpm anvil console . --open` after
-building. Start with **Import API**, then **Review**. Use **API operations**
-for request previews and **Request builder** for CLI and MCP drafts.
-**Interfaces** shows generated files and setup steps.
-
-![The Anvil console's review queue: a refund mutation open with its effect, risk, idempotency, confirmation requirement, and the claims behind each](/anvil/docs-assets/console/review.png)
-
-An **API operation** is one call imported from a specification. A **bundle**
-contains the API’s contracts, generated files, and review state. An
-**interface** is how an agent or application calls those operations.
-
-**Business actions** is an optional, separate workflow for tasks that bind one
-or more API operations. It currently requires a project JSON with action
-definitions, source snapshots, and evaluation tasks.
-
-## Compile your first API
-
-The payments example works locally without credentials. It includes a refund
-operation with confirmation and idempotency requirements you can inspect and test.
-
-After [installing from source](/anvil/cookbooks/install-anvil/):
+Give support one lookup tool. Keep refunds with billing. After
+[installing dependencies](/anvil/cookbooks/install-anvil/), run the example
+from the repository root. No API credentials needed.
 
 ```bash
-pnpm anvil compile examples/payments/openapi.yaml \
-  --manifest examples/payments/anvil.yaml \
-  --service payments --out generated/payments
-pnpm anvil status generated/payments
-pnpm anvil inspect generated/payments
+corepack pnpm try:payments
 ```
 
-[Run the full local quickstart](/anvil/start/quickstart/) to exercise the policy
-and test the generated MCP server against a mock.
+Anvil builds two sets of tools from the same API.
 
-## What you can use afterward
+- **Support** gets `payments_get_payment`. The local mock tests a successful
+  lookup, a missing payment and a retry after a temporary outage.
+- **Billing** also gets refunds. The first dry run fails without confirmation.
+  The second fails without an idempotency key. Supply both to preview the
+  request. No money moves.
+
+[Inspect the generated files](/anvil/start/quickstart/) or open
+`corepack pnpm anvil console . --open` to review the evidence behind each rule.
+
+![Refund review showing the effect, risk, idempotency and confirmation requirements](/anvil/docs-assets/console/review.png)
+
+## Complete a return across three systems
+
+The agent calls `complete_return` with an order reference and a refund amount.
+Anvil’s gateway checks the order, issues the refund and opens a support case.
+If the refund succeeds but the case status is uncertain, the agent sees which
+step succeeded and what to check next.
+
+[Inspect the public tool and its private steps](/anvil/guides/business-capabilities/).
+
+## What Anvil generates
 
 | Output | Consumer | Shared contract |
 |---|---|---|
@@ -82,25 +72,24 @@ to generate, deploy, and register the connector.
 The CLI and MCP runtime require installed or linked Anvil packages. The SDK
 trees can be vendored independently. [SDK details](/anvil/guides/client-sdks/).
 
-## Start from the material you have
+## Start with your API
 
 | Input | First step | What it produces |
 |---|---|---|
 | API description | `anvil agentify` | Candidate bundle, assessment, and capability proposals |
-| Gateway export | `anvil estate inventory` | Gateway-aware inventory with provenance |
-| Legacy deployment configuration | `anvil legacy inventory` | Offline evidence and technical candidates |
+| Gateway export | `anvil estate inventory` | Inventory of routes, policies and sources |
+| Legacy deployment configuration | `anvil legacy inventory` | Offline inventory of possible API bindings |
 | Existing MCP server | `anvil adopt` | Review artifacts and an adoption plan |
 
 `agentify` stops for review. It does not infer approval or deploy. Legacy
 inventory does not generate or run a bridge. Parser support also differs from
-wire support: native gRPC requires a JSON transcoder; unsupported streaming
-and SOAP bindings are refused. [Source support](/anvil/guides/source-formats/).
+wire support. gRPC execution requires a JSON transcoder. Anvil refuses
+unsupported streaming and SOAP bindings. [Source support](/anvil/guides/source-formats/).
 
-## The model prevents interfaces from disagreeing
+## What Anvil checks
 
-AIR, the Anvil Intermediate Representation, records schema, effect, risk,
-authentication, approval, confirmation, idempotency, retry, and evidence
-requirements. Every generated surface reads that model.
+Review what each call changes, who can make it and when a retry is safe.
+Anvil applies those decisions across the generated tools.
 
 | Condition | Result |
 |---|---|
@@ -109,7 +98,7 @@ requirements. Every generated surface reads that model.
 | Idempotency is unproven | Automatic mutation retry is disabled |
 | A harness hook is absent | Runtime policy still applies |
 | Bundle bytes change | Previous assurance evidence becomes stale |
-| `publish` succeeds | An operator plan exists; deployment has not occurred |
+| `publish` succeeds | An operator plan is ready for a separate deployment |
 
 The compiler cannot recover a missing business guarantee from an HTTP method.
 Supply supported semantics in the [reviewed manifest](/anvil/guides/manifest/).
@@ -125,6 +114,9 @@ Supply supported semantics in the [reviewed manifest](/anvil/guides/manifest/).
 | Require fresh evidence before release | [CI integration](/anvil/guides/ci/) |
 | Understand a refusal or incomplete bundle | [Troubleshooting](/anvil/guides/troubleshooting/) |
 
-Anvil is a source-installed toolchain for reviewed integrations. A small,
-single-client API wrapper may require less setup. Its value grows when several
-interfaces must preserve the same operation semantics.
+## Connect a gateway
+
+[AIPlex](https://github.com/vamsiramakrishnan/aiplex/blob/v1.2.1/docs/anvil-mcp.md)
+can preview read tools from a generated SDK manifest. For coding harnesses,
+[Branchyard](/anvil/guides/branchyard/) uses the Anvil fleet gateway to check
+a branch’s grant on every call. Each integration requires its own configuration.

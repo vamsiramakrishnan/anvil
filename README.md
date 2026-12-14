@@ -1,110 +1,58 @@
 # Anvil
 
-**Make your legacy APIs agent-ready.**
+**Make legacy APIs agent-ready.**
 
-Bring the API contract you already have (REST/OpenAPI, SOAP/WSDL, gRPC, GraphQL,
-or OData). A gateway export can come alongside it, at the support tier its
-gateway has: native WSO2 and Kong declarative state, or normalized interchange
-for Apigee, MuleSoft, and IBM API Connect (see [Gateway estates](docs/gateways.md)
-and `anvil estate support` for the exact contract). Anvil compiles the contract
-into agent-ready SDKs and tools: a skill, a CLI, an MCP server, and TypeScript,
-Python, Go, and Java clients, all generated from one reviewed model, so every
-surface agrees on what each operation does and whether it is safe to retry. A
-target command adds a Gemini Enterprise connector kit; a deploy command emits
-the Cloud Run and Kubernetes plans.
+Build an agent-computer interface for the APIs you already run. Start with
+OpenAPI, SOAP/WSDL or OData. Give an agent one lookup tool or combine
+approved calls across systems into a single business action.
 
-Review the operations an agent may call before anything is exposed. When a task
-spans several calls or systems, define a business action with its own inputs,
-result, and execution plan.
+For example, support can look up a payment. A returns agent can call
+[`complete_return`](#define-business-actions) once to check the order, issue
+the refund and open a support case.
 
-[Quickstart](#try-it-locally) · [Business actions](#define-business-actions) ·
-[Documentation](https://vamsiramakrishnan.github.io/anvil/) ·
-[Supported inputs](docs/SOURCE_FORMATS.md)
+You decide which writes need confirmation and when a retry is safe.
+Anvil generates a CLI, an MCP server, a skill and typed SDKs.
 
-Source install · Node.js 22.23.4+ · pnpm 10.33 · Apache-2.0
-
-## From API to agent
-
-An API specification describes requests and responses. An agent also needs to
-know which operation fits a task, what a field means, what changes when it runs,
-and whether a failed write can be retried.
-
-Anvil makes those decisions explicit, then generates each interface from them.
-
-| Step | Developer task | Result |
-| --- | --- | --- |
-| Import | Supply an API contract and supporting files | Source snapshot and candidate operations |
-| Review | Establish names, types, effects, and retry guarantees | Approved operation contracts |
-| Compose | Define a business task when several operations must work together | Public action and private execution plan |
-| Verify | Exercise generated interfaces and inspect outcomes | Checks bound to the tested bundle |
-| Use | Choose a skill, CLI, MCP server, SDK, or connector | Generated files and setup instructions |
-
-A **bundle** contains the contracts, generated files, and review state for an
-integration. An **API operation** represents an imported call. A **business
-action** executes a reviewed task using one or more operations. An **interface**
-is how an agent or application calls them.
+[Try it locally](#try-it-locally) · [Bring your own API](#bring-your-own-api) ·
+[Business actions](#define-business-actions) ·
+[Documentation](https://vamsiramakrishnan.github.io/anvil/)
 
 ## Try it locally
 
-The payments fixture compiles and dry-runs without credentials or an upstream
-service. Run from the repository root:
+You need Git, Node.js 22.23.4+ and Corepack. The example runs locally without
+API credentials, Docker or a payment service.
 
 ```bash
 git clone https://github.com/vamsiramakrishnan/anvil.git
 cd anvil
-corepack enable
-pnpm install --frozen-lockfile
-pnpm build
-
-pnpm anvil compile examples/payments/openapi.yaml \
-  --manifest examples/payments/anvil.yaml \
-  --service payments --out generated/payments
-
-pnpm anvil status generated/payments
-pnpm anvil inspect generated/payments
+corepack pnpm install --frozen-lockfile
+corepack pnpm try:payments
 ```
 
-`status` reports the next action. Missing verification evidence is expected at
-this stage. The example manifest contains explicit fixture approvals. A new API
-still needs review. Find `payments.refunds.create`: it requires confirmation and an
-idempotency key. Omitting them demonstrates the refusal:
+The [example](examples/payments/try.mjs) builds two sets of tools, called
+**bundles**, from [one OpenAPI file](examples/payments/openapi.yaml).
 
-```bash
-pnpm anvil run generated/payments refunds create \
-  --payment-id pay_123 --amount 4200 --currency usd \
-  --reason duplicate_charge --dry-run
-```
+| Bundle | What you can verify |
+| --- | --- |
+| [Support lookup](examples/payments/lookup.profile.yaml) | Only 1 of 4 calls appears in the CLI catalog and SDK manifest. The MCP server exposes `payments_get_payment` and handles a mock 404 and a transient 503. |
+| [Billing](examples/payments/anvil.yaml) | A refund dry run fails with `confirmation_required`, then `idempotency_required`. Supplying both inputs previews `POST /payments/pay_123/refunds`. No refund is sent. |
 
-Expected: `confirmation_required`, with a nonzero exit code. Supply the
-requirements to inspect the request:
+Open the printed `lookup/skill/SKILL.md` to see the instructions an agent gets.
+Compare `lookup/sdk/manifest.json` with `lookup/selftest.report.json` to see
+which calls were generated and tested. The mutation check is skipped in the
+lookup bundle because it contains no writes.
 
-```bash
-pnpm anvil run generated/payments refunds create \
-  --payment-id pay_123 --amount 4200 --currency usd \
-  --reason duplicate_charge --idempotency-key refund-pay_123-001 \
-  --confirm --dry-run
-```
+[Run each command yourself](https://vamsiramakrishnan.github.io/anvil/start/quickstart/)
+or open `corepack pnpm anvil console . --open` and select the generated bundle.
+The [console](docs/console.md) shows how each operation was classified.
 
-Expected: a redacted request plan. Both commands avoid upstream calls;
-`--dry-run` still enforces policy. Check the generated artifacts and exercise
-the MCP server against its local mock:
+![Anvil review of the refund operation and its confirmation and idempotency rules](docs/assets/console/review.png)
 
-```bash
-pnpm anvil certify generated/payments
-pnpm anvil selftest generated/payments
-pnpm anvil console . --open
-```
+## Bring your own API
 
-The console opens the workspace. Select `generated/payments`, then use **API
-operations** to inspect a call, **Request builder** to prepare CLI or MCP input,
-and **Interfaces** to browse generated files. **Review** contains pending
-decisions. [Console guide](docs/console.md).
-
-![The Anvil console's review queue: a refund mutation open with its effect, risk, idempotency, confirmation requirement, and the claims behind each](docs/assets/console/review.png)
-
-![The Interfaces view: skill, CLI, MCP server, SDK, and Gemini Enterprise, with the generated MCP server open](docs/assets/console/interfaces.png)
-
-For your own API, start with:
+Start with [OpenAPI, WSDL, GraphQL, proto3 or OData](docs/SOURCE_FORMATS.md).
+Replace `path/to/spec` with your local contract. Commands below use `pnpm` as
+shorthand for `corepack pnpm`, which selects the pinned version (10.33.0).
 
 ```bash
 pnpm anvil agentify path/to/spec --service inventory --out generated/inventory
@@ -112,17 +60,23 @@ pnpm anvil status generated/inventory
 pnpm anvil inspect generated/inventory
 ```
 
-`agentify` captures, compiles, assesses, and proposes capability groups. It
-preserves explicit manifest approvals and stops for review. Use the reported
-diagnostics to refine the contract before approving operations.
-[Enrich and approve](skills/anvil/reference/workflow.md).
+`agentify` proposes groups of operations and stops for review. Decide what the
+agent needs, verify write and retry behavior with the API owner, then
+[approve the selected calls](skills/anvil/reference/workflow.md). The sample
+approvals apply only to the example. A narrow tool list still needs scoped
+credentials and upstream authorization.
 
 ## Define business actions
 
-A task such as completing a return can involve an order lookup, a billing
-refund, and a support case. The public action should accept business inputs and
-return the outcome. Its private plan should resolve backend identifiers, bind
-calls, check preconditions, and report partial completion.
+The [returns example](examples/business/definition.json) asks the agent
+for an order reference and refund amount. Anvil’s gateway checks the order,
+passes the payment ID to billing and opens a case with support.
+The agent gets refund and case references. Backend credentials stay
+with the gateway.
+
+If the refund succeeds but the case status is uncertain, Anvil reports the
+completed refund and asks for reconciliation. Use the trace ID to check the
+case before attempting another write.
 
 | Layer | Responsibility |
 | --- | --- |
@@ -253,4 +207,9 @@ Apache-2.0. See [LICENSE](LICENSE).
 
 ## Related projects
 
-- [aiplex](https://github.com/vamsiramakrishnan/aiplex). Apply identity, policy and usage accounting to model, tool and agent traffic.
+- [AIPlex](https://github.com/vamsiramakrishnan/aiplex/blob/v1.2.1/docs/anvil-mcp.md)
+  can preview which read tools from `sdk/manifest.json` qualify for its MCP
+  gateway. Registering an upstream and granting access are separate steps.
+- [Branchyard](docs/branchyard.md) can give a coding harness a grant for
+  specific operations. The Anvil fleet gateway checks the grant on each call
+  and keeps upstream credentials out of the branch.

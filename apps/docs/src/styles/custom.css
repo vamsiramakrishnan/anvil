@@ -687,6 +687,35 @@ button > kbd {
   font-size: clamp(1.05rem, 2vw, 1.35rem);
 }
 
+/* Starlight reserves a second column for artwork even on text-only heroes. */
+@media (min-width: 50rem) {
+  .hero:has(> .stack:only-child) {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 1.75rem 2.25rem;
+  }
+
+  .hero > .stack:only-child {
+    gap: 1.5rem;
+  }
+
+  .hero > .stack:only-child :is(h1, .tagline, .actions) {
+    margin-inline: 0;
+  }
+
+  .hero > .stack:only-child h1 {
+    max-width: 100%;
+    font-size: clamp(2.5rem, 4.3vw, 3.75rem);
+    line-height: 1.04;
+    text-wrap: balance;
+  }
+
+  .hero > .stack:only-child .tagline {
+    font-size: 1.1875rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+}
+
 .ge-hero-panel {
   position: relative;
   margin: var(--ge-space-5) auto var(--ge-space-6);
