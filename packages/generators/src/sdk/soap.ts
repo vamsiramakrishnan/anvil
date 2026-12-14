@@ -104,9 +104,9 @@ function localName(qname: string): string {
   return idx >= 0 ? qname.slice(idx + 1) : qname;
 }
 
-const NAMED_ENTITIES: Record<string, string> = {
-  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'",
-};
+const NAMED_ENTITIES = new Map([
+  ["amp", "&"], ["lt", "<"], ["gt", ">"], ["quot", '"'], ["apos", "'"],
+]);
 
 function decodeEntities(text: string): string {
   if (text.indexOf("&") < 0) return text;
@@ -118,8 +118,7 @@ function decodeEntities(text: string): string {
       if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return whole;
       try { return String.fromCodePoint(code); } catch { return whole; }
     }
-    const decoded = NAMED_ENTITIES[body];
-    return typeof decoded === "string" ? decoded : whole;
+    return NAMED_ENTITIES.get(body) ?? whole;
   });
 }
 

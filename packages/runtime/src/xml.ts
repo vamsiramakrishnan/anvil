@@ -38,13 +38,9 @@ export function localName(qname: string): string {
   return idx >= 0 ? qname.slice(idx + 1) : qname;
 }
 
-const NAMED_ENTITIES: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-};
+const NAMED_ENTITIES = new Map([
+  ["amp", "&"], ["lt", "<"], ["gt", ">"], ["quot", '"'], ["apos", "'"],
+]);
 
 /** Decode the five predefined entities and numeric character references. An
  *  unknown entity is left verbatim rather than resolved: resolving one would
@@ -63,8 +59,7 @@ function decodeEntities(text: string): string {
         return whole;
       }
     }
-    const decoded = NAMED_ENTITIES[body];
-    return typeof decoded === "string" ? decoded : whole;
+    return NAMED_ENTITIES.get(body) ?? whole;
   });
 }
 
