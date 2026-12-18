@@ -16,6 +16,7 @@ import type { Command } from "commander";
 import { harnessCliSource, harnessOperations } from "../harness-cli-source.js";
 import type { CliIO } from "../io.js";
 import { buildSearchIndex, SEARCH_SCHEMA_PATH, searchJsonSchema } from "../search-index.js";
+import { registerConnectorSdk } from "./connectors-sdk.js";
 import type { CommandContext } from "./context.js";
 import { annotate } from "./meta.js";
 
@@ -127,10 +128,13 @@ export function registerConnectors(parent: Command, ctx: CommandContext): void {
   const connectors = annotate(
     parent
       .command("connectors")
-      .summary("Branchyard connector helpers (the harness index).")
-      .description("Writes what a Branchyard harness home needs beside the packaged connectors."),
+      .summary("Build a harness index or an SDK across connectors.")
+      .description(
+        "Package Branchyard connectors together or project an AIPlex catalog into one client.",
+      ),
     { mutates: true },
   );
+  registerConnectorSdk(connectors, ctx);
   connectors
     .command("index")
     .summary("Write INDEX.md: one short entry per granted connector.")

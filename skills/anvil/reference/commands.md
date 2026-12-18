@@ -1670,9 +1670,20 @@ Options:
 ### `anvil connectors`  *(mutates)*
 `anvil connectors [options] [command]`
 
-Branchyard connector helpers (the harness index).
+Build a harness index or an SDK across connectors.
 
-Writes what a Branchyard harness home needs beside the packaged connectors.
+Package Branchyard connectors together or project an AIPlex catalog into one client.
+
+#### `anvil connectors sdk`
+`anvil connectors sdk [options]`
+
+Generate one typed TypeScript client for the read tools in an AIPlex catalog.
+
+Compile locally. Pass the generated client a runner for aiplex mcp code. Use - for stdin or stdout.
+
+Options:
+- `--catalog <file>` — AIPlex catalog JSON or -
+- `--out <file>` — generated .ts file or -
 
 #### `anvil connectors index`
 `anvil connectors index [options] <bundles...>`

@@ -50,6 +50,51 @@ compose each bundle's own `sdk/`. The default layout composes Branchyard
 harness packages. See [Serving Branchyard harnesses](branchyard.md#spanning-connectors-the-composite)
 and [ADR-0031](adr/0031-composite-sdk-and-flows.md).
 
+### Generate a TypeScript client for an AIPlex access point
+
+With AIPlex v2, generate one module for the read tools visible to the current
+caller. Use a private directory and a separate module per caller and access
+point. To refresh the module when tools or grants change, run
+
+```bash
+aiplex mcp sdk local --out team.ts --anvil /opt/anvil/bin/anvil --watch
+```
+
+You can also compile a saved v1 catalog offline. Anvil accepts up to 2,000
+tools and 8 MiB of JSON. Use `-` for stdin or stdout.
+
+```bash
+aiplex mcp sdk local > catalog.json
+anvil connectors sdk --catalog catalog.json --out team.ts
+```
+
+The generated module groups tools by connection ID. It contains no transport
+or credentials. Supply a runner in the host application. For example, to call
+`local-tools__echo` through the configured AIPlex CLI in Node.js, use
+
+```ts
+import { execFileSync } from "node:child_process";
+import { accessPoint, createClient } from "./team.js";
+
+const tools = createClient(async (request) => {
+  const reply = execFileSync("aiplex", ["mcp", "code", accessPoint, "--run", "-"], {
+    input: JSON.stringify(request),
+    encoding: "utf8",
+    timeout: 45_000,
+  });
+  return JSON.parse(reply);
+});
+
+const result = await tools["local-tools"].echo({ text: "hello" });
+console.log(result.content);
+```
+
+Each method sends a fixed call expression, its input and the catalog digest.
+AIPlex checks the caller's current access on each run. Reload the generated
+module after a catalog change. An empty catalog removes every method.
+TypeScript checks common input and structured result shapes at compile time.
+The server remains responsible for schema validation.
+
 ## Build a generated client
 
 Each language directory is independently vendorable. Runtime code uses only
