@@ -1,5 +1,13 @@
 import { spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -152,6 +160,35 @@ describe("anvil connectors compose", () => {
     ]);
     expect(code).toBe(1);
     expect(io.text()).toContain("is not a harness package");
+  });
+
+  it.each([
+    "alias",
+    "bundle",
+  ])("rejects a cached harness with a stale %s before replacing the composite", async (drift) => {
+    const base = join(work, drift);
+    const out = join(base, "_compose");
+    const bundle = join(base, "ws", "github");
+    cpSync(join(ws, "github"), bundle, { recursive: true });
+    cpSync(join(home, drift === "alias" ? "mirror" : "github"), join(base, "github"), {
+      recursive: true,
+    });
+    if (drift === "bundle") writeFileSync(join(bundle, "revision.txt"), "changed");
+    mkdirSync(out);
+    const before = '{"schema":"anvil.compose-catalog/v1","connectors":[]}';
+    writeFileSync(join(out, "compose.json"), before);
+    const { code, io } = await anvil([
+      "connectors",
+      "compose",
+      bundle,
+      "--workspace",
+      join(base, "ws"),
+      "--out",
+      out,
+    ]);
+    expect(code, io.text()).toBe(1);
+    expect(io.text()).toContain("does not match connector 'github' and its current bundle");
+    expect(readFileSync(join(out, "compose.json"), "utf8")).toBe(before);
   });
 
   it("refuses to replace a directory that is not a composite", async () => {

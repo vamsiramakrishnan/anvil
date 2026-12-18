@@ -104,7 +104,11 @@ async function runAdopt(endpoint: string, opts: AdoptOptions, io: CliIO): Promis
   }
 
   const { result } = outcome;
-  if (opts.out !== undefined) write(resolve(opts.out), result, io);
+  if (opts.out !== undefined) {
+    const dir = resolve(opts.out);
+    const count = write(dir, result);
+    if (!opts.json) io.out(`Wrote the adoption to ${dir} (${count} files).`);
+  }
 
   if (opts.json === true) {
     io.out(
@@ -141,7 +145,7 @@ async function runAdopt(endpoint: string, opts: AdoptOptions, io: CliIO): Promis
 }
 
 /** The adoption artifacts. Deliberately not a generated bundle — see `plan`. */
-function write(dir: string, result: AdoptionResult, io: CliIO): void {
+function write(dir: string, result: AdoptionResult): number {
   mkdirSync(dir, { recursive: true });
   const files: Record<string, string> = {
     "mcp-surface.json": `${JSON.stringify(result.snapshot, null, 2)}\n`,
@@ -154,7 +158,7 @@ function write(dir: string, result: AdoptionResult, io: CliIO): void {
   for (const [name, contents] of Object.entries(files)) {
     writeFileSync(join(dir, name), contents, "utf8");
   }
-  io.out(`Wrote the adoption to ${dir} (${Object.keys(files).length} files).`);
+  return Object.keys(files).length;
 }
 
 function render(result: AdoptionResult, io: CliIO): void {

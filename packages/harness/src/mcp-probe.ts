@@ -1,4 +1,4 @@
-import type { McpCapture, McpCaptureResult, McpProbe, McpTool } from "@anvil/compiler";
+import { type McpCapture, type McpCaptureResult, type McpProbe, McpTool } from "@anvil/compiler";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 
@@ -82,30 +82,27 @@ async function redirectStatus(error: unknown): Promise<number | undefined> {
     : undefined;
 }
 
-function toolsFrom(raw: unknown): McpTool[] {
-  const list = (raw as { tools?: unknown }).tools;
-  if (!Array.isArray(list)) return [];
+/** Bound even servers that emit an endless series of distinct cursors. */
+const MAX_TOOL_PAGES = 1024;
+
+/** Capture one complete catalog or refuse it. */
+async function listTools(client: Client): Promise<McpTool[]> {
   const tools: McpTool[] = [];
-  for (const entry of list) {
-    if (typeof entry !== "object" || entry === null) continue;
-    const tool = entry as Record<string, unknown>;
-    if (typeof tool.name !== "string") continue;
-    tools.push({
-      name: tool.name,
-      ...(typeof tool.description === "string" ? { description: tool.description } : {}),
-      // Carried verbatim. A server that advertises no input schema gets an empty
-      // object rather than an invented one — adoption must never widen a
-      // contract the provider did not state.
-      inputSchema:
-        typeof tool.inputSchema === "object" && tool.inputSchema !== null
-          ? (tool.inputSchema as McpTool["inputSchema"])
-          : {},
-      ...(typeof tool.annotations === "object" && tool.annotations !== null
-        ? { annotations: tool.annotations as McpTool["annotations"] }
-        : {}),
-    });
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+  for (let n = 0; n < MAX_TOOL_PAGES; n++) {
+    const page = await client.listTools(cursor === undefined ? undefined : { cursor });
+    // AIPlex can return HTTP success with a partial aggregate and no cursor.
+    if (page._meta?.["io.aiplex/truncated"] !== undefined) {
+      throw new Error("AIPlex reported an incomplete tool catalog");
+    }
+    for (const tool of page.tools) tools.push(McpTool.parse(tool));
+    cursor = page.nextCursor;
+    if (cursor === undefined) return tools;
+    if (seen.has(cursor)) throw new Error("the server repeated a tools/list cursor");
+    seen.add(cursor);
   }
-  return tools;
+  throw new Error(`tools/list exceeded ${MAX_TOOL_PAGES} pages`);
 }
 
 /**
@@ -169,7 +166,7 @@ export function mcpProbe(options: ProbeOptions = {}): McpProbe {
         };
       }
       try {
-        const listed = await deadline(client.listTools(), "tools/list");
+        const tools = await deadline(listTools(client), "tools/list");
         const version = client.getServerVersion();
         const capture: McpCapture = {
           endpoint,
@@ -180,7 +177,7 @@ export function mcpProbe(options: ProbeOptions = {}): McpProbe {
           },
           transport: transportKindFor(endpoint),
           serverCapabilities: (client.getServerCapabilities() ?? {}) as Record<string, unknown>,
-          tools: toolsFrom(listed),
+          tools,
         };
         return { ok: true, capture };
       } catch (error) {

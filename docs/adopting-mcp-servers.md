@@ -9,8 +9,18 @@ anvil adopt https://example.com/mcp --header 'Authorization: Bearer ${TOKEN}' --
 anvil adopt "node ./my-server.js" --out adopted/       # stdio: a command line
 ```
 
-It connects, captures the advertised tools, and lowers each one to an AIR
-operation. It never calls a tool and never regenerates the provider's server.
+Anvil reads each page of `tools/list` and creates one AIR operation per tool.
+It never calls a tool or regenerates the provider's server. A repeated cursor,
+more than 1,024 pages or an AIPlex `io.aiplex/truncated` report stops the
+capture. Check the exit code before using the output. A failed capture
+leaves any previous files in place.
+
+Use `--json --out adopted/` to write the files and print one JSON report.
+Its `digest` identifies the saved snapshot. The snapshot keeps tool titles
+and declared input and output schemas. Anvil copies an advertised
+`outputSchema` into `operation.output.schema` for review and leaves that
+field absent when the server supplies no schema.
+
 An HTTP endpoint must be the server's final URL: redirects are followed only
 when they keep the request method (307, 308) and stay on the same scheme, host
 and port (MCP SDK 1.32+), which keeps `--header` values from reaching a host
@@ -18,16 +28,13 @@ you didn't name.
 
 ## Why this is worth doing
 
-MCP's tool contract carries a name, a description, an input schema, and
-optional hints. It carries **no effect kind, no idempotency, no confirmation
-semantics**. A server exposing `delete_users` beside `get_users` advertises
-them identically, and every agent downstream has to guess from the name.
+MCP annotations can suggest whether a tool reads data, makes a destructive
+change or can safely repeat a request. The API owner still needs to verify
+those claims. A tool name alone says little about what a call will change.
 
-Anvil refuses to inherit that ambiguity. Absent a `readOnlyHint`, a tool is
-classified as a **non-idempotent mutation that requires confirmation and is
-never auto-retried** — unknown side effect beats assumed safety. The report then
-tells you how much of the classification was Anvil's caution rather than the
-server's declaration, because those are very different facts:
+Without annotations, Anvil classifies a tool as a **non-idempotent mutation
+that requires confirmation and is never auto-retried**. The report counts
+how often Anvil had to use this default.
 
 ```
 4 of 4 tool(s) require confirmation; 4 are classified as mutations.
@@ -113,11 +120,14 @@ needs a path per function. Give it one with a gateway rewrite
 OpenAPI; that is the same synthetic-path device Anvil already uses to model
 SOAP, where every operation also shares one endpoint.
 
-## What adoption does not give you
+## From review to execution
 
-An adopted AIR describes what a server exposes. It is not a compiled bundle:
-the operations carry `sourceRef.kind: "mcp"` and no HTTP coordinates, so
-generating a runtime from them would produce a client with nothing to call.
-That is what `--mode facade` and `--mode replace` are for, and neither emits a
-runtime today. Adoption is a review artifact — a truthful account of a surface —
-and that is deliberately where it stops.
+Every captured operation starts in the `generated` state. The adoption
+directory contains review material. None of the adoption modes creates a
+compiled SDK bundle, approves a tool or grants access.
+
+For a reviewed MCP operation in a compiled bundle, the
+[Branchyard gateway](branchyard.md#workload-adc-and-adopted-mcp-execution)
+can call the original tool over Streamable HTTP. Configure the upstream
+endpoint and authentication separately. The gateway checks the caller's
+grant on each request.

@@ -13,7 +13,7 @@
  * `McpProbe`; everything else — validation, the AIR bridge, planning, drift — is
  * pure and content-addressed.
  */
-import type { JsonSchema } from "@anvil/air";
+import { JsonSchema } from "@anvil/air";
 import { z } from "zod";
 
 /** The transport an MCP server is reached over. */
@@ -22,6 +22,7 @@ export type McpTransport = z.infer<typeof McpTransport>;
 
 /** MCP tool annotation hints (spec) that inform conservative safety inference. */
 export const McpToolAnnotations = z.object({
+  title: z.string().optional(),
   readOnlyHint: z.boolean().optional(),
   destructiveHint: z.boolean().optional(),
   idempotentHint: z.boolean().optional(),
@@ -31,8 +32,10 @@ export type McpToolAnnotations = z.infer<typeof McpToolAnnotations>;
 
 export const McpTool = z.object({
   name: z.string(),
+  title: z.string().optional(),
   description: z.string().optional(),
-  inputSchema: z.custom<JsonSchema>((v) => typeof v === "object" && v !== null),
+  inputSchema: JsonSchema,
+  outputSchema: JsonSchema.optional(),
   annotations: McpToolAnnotations.optional(),
 });
 export type McpTool = z.infer<typeof McpTool>;

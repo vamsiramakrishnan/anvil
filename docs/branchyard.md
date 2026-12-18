@@ -619,6 +619,13 @@ composed connector, and **flows**, which are DAGs of their calls. Run it
 before `connectors index`. The index then adds a "Spanning connectors" entry
 that points at `_compose/SKILL.md`.
 
+In the default harness layout, `connectors compose` compares each package's
+`harness.json` connector ID and bundle hash with the current bundle. Two
+accounts can share the same bundle bytes and still need distinct connector
+IDs. If either check fails, the previous composite stays in place. Rebuild
+the affected package with `anvil package harness` using the same workspace,
+then compose again.
+
 ```python
 from anvil_compose import Composite, item      # PYTHONPATH=<home>/connectors/_compose/python
 

@@ -73,7 +73,7 @@ function operationFromTool(serviceId: string, capabilityId: string, tool: McpToo
     sourceRef: { kind: "mcp", operationId: tool.name },
     effect,
     input: { params: [], schema: tool.inputSchema },
-    output: {},
+    output: tool.outputSchema ? { schema: tool.outputSchema } : {},
     errors: [],
     idempotency,
     retries: classifyRetry(effect, idempotency),

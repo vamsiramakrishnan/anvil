@@ -4,7 +4,7 @@
     "Per-rule finding counts across canonical Markdown docs (README.md, docs/, and checked-in pages under apps/docs/src/content/docs/; gitignored synced mirrors are skipped so local runs match CI).",
     "Counts may only fall. Run `pnpm lint:prose -- --update` after removing findings to bank lower counts; `--update` refuses to raise any count."
   ],
-  "total": 1828,
+  "total": 1826,
   "rules": {
     "throat-clearing": 0,
     "faux-insight": 0,
@@ -17,6 +17,6 @@
     "self-certifying-output": 0,
     "summary-ending": 0,
     "dramatic-fragment": 0,
-    "em-dash": 1825
+    "em-dash": 1823
   }
 }

@@ -697,7 +697,8 @@ async function runConnectorsCompose(
     io.err(`anvil: --layout is harness or bundle, not '${opts.layout}'.`);
     return 1;
   }
-  const { generateComposite, resolveBundleDir, COMPOSE_DIR } = await import("@anvil/generators");
+  const { bundleHash, generateComposite, readBundleDir, resolveBundleDir, COMPOSE_DIR } =
+    await import("@anvil/generators");
   const out = resolve(opts.out);
   const skillsRoot = resolve(opts.skillsRoot ?? dirname(out));
   const tsDir = join(out, "typescript", "src");
@@ -724,11 +725,35 @@ async function runConnectorsCompose(
     }
     const sdkBase =
       opts.layout === "harness" ? join(skillsRoot, connector) : join(bundleDir, "sdk");
-    if (opts.layout === "harness" && !existsSync(join(sdkBase, "harness.json"))) {
-      io.err(
-        `anvil: ${sdkBase} is not a harness package; run \`anvil package harness ${bundle} --out ${sdkBase}\` first, or pass --skills-root.`,
-      );
-      return 1;
+    if (opts.layout === "harness") {
+      // Branchyard may reuse a cached package. The SDK embeds the connector
+      // even when two accounts share a byte-identical source bundle.
+      const manifest = join(sdkBase, "harness.json");
+      if (!existsSync(manifest)) {
+        io.err(
+          `anvil: ${sdkBase} is not a harness package; run \`anvil package harness ${bundle} --out ${sdkBase}\` first, or pass --skills-root.`,
+        );
+        return 1;
+      }
+      try {
+        const packaged = JSON.parse(readFileSync(manifest, "utf8"));
+        const hash = bundleHash(readBundleDir(bundleDir));
+        if (
+          packaged?.connector !== connector ||
+          packaged.bundleHash !== hash ||
+          (packaged.bundle_hash !== undefined && packaged.bundle_hash !== `sha256:${hash}`)
+        ) {
+          io.err(
+            `anvil: ${manifest} does not match connector '${connector}' and its current bundle. Rebuild the harness package before composing.`,
+          );
+          return 1;
+        }
+      } catch (error) {
+        io.err(
+          `anvil: cannot verify the harness package for '${connector}': ${(error as Error).message}`,
+        );
+        return 1;
+      }
     }
     sources.push({
       connector,
