@@ -150,6 +150,49 @@ describe("anvil connectors compose", () => {
     expect(readFileSync(join(out, "SKILL.md"), "utf8")).toContain("name: compose");
   });
 
+  it("composes a repository-root bundle across Branchyard and Git writes but rejects edited sources", async () => {
+    const bundle = join(work, "repository", "github");
+    cpSync(join(ws, "github"), bundle, { recursive: true });
+    const state = join(bundle, ".branchyard");
+    const packages = join(state, "connectors");
+    mkdirSync(state);
+    mkdirSync(join(bundle, ".git"));
+    writeFileSync(join(state, "state.db"), "before");
+    writeFileSync(join(bundle, ".git", "HEAD"), "before");
+    const packaged = await anvil([
+      "package",
+      "harness",
+      bundle,
+      "--workspace",
+      bundle,
+      "--out",
+      join(packages, "github"),
+    ]);
+    expect(packaged.code, packaged.io.text()).toBe(0);
+    const compose = () =>
+      anvil([
+        "connectors",
+        "compose",
+        bundle,
+        "--workspace",
+        bundle,
+        "--out",
+        join(packages, "_compose"),
+      ]);
+
+    writeFileSync(join(state, "state.db"), "after");
+    writeFileSync(join(state, "state.db-wal"), "new writes");
+    writeFileSync(join(bundle, ".git", "HEAD"), "after");
+    const current = await compose();
+    expect(current.code, current.io.text()).toBe(0);
+    expect(existsSync(join(packages, "_compose", "compose.json"))).toBe(true);
+
+    writeFileSync(join(bundle, "skill", "SKILL.md"), "edited");
+    const stale = await compose();
+    expect(stale.code, stale.io.text()).toBe(1);
+    expect(stale.io.text()).toContain("does not match connector 'github' and its current bundle");
+  });
+
   it("refuses a connector that has not been packaged", async () => {
     const { code, io } = await anvil([
       "connectors",

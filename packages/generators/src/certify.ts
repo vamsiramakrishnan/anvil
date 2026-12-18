@@ -1481,6 +1481,18 @@ export function verifyCertification(files: Record<string, string>): Certificatio
  * Any other symlink is refused so a mutable or external target cannot escape it.
  */
 export function readBundleDir(dir: string): Record<string, string> {
+  return readBundleFiles(dir, "certification");
+}
+
+/** A harness can live inside the checkout that also serves as its source bundle. */
+export function harnessBundleHash(dir: string): string {
+  return bundleHash(readBundleFiles(dir, "harness"));
+}
+
+function readBundleFiles(
+  dir: string,
+  purpose: "certification" | "harness",
+): Record<string, string> {
   const files: Record<string, string> = {};
   const walk = (rel: string): void => {
     for (const entry of readdirSync(join(dir, rel), { withFileTypes: true })) {
@@ -1490,6 +1502,12 @@ export function readBundleDir(dir: string): Record<string, string> {
         throw new Error(
           `Unexpected symlink in bundle at ${childRel}; certification cannot bind external or mutable link targets.`,
         );
+      }
+      // Skip the live database, generated packages and Git metadata before reading
+      // them. Worktrees can have a .git file. Nested names remain bundle content.
+      if (purpose === "harness" && rel === "") {
+        if (entry.name === ".git" || (entry.name === ".branchyard" && entry.isDirectory()))
+          continue;
       }
       if (entry.isDirectory()) walk(childRel);
       else files[childRel] = readFileSync(join(dir, childRel), "utf8");
