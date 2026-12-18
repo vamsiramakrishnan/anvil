@@ -8,6 +8,7 @@ import { pythonCompositeFiles } from "./python.js";
 import { typescriptCompositeFiles } from "./typescript.js";
 
 export * from "./catalog.js";
+export * from "./mcp-sdk.js";
 
 /**
  * The composite: what `anvil connectors compose` writes (ADR-0031).
