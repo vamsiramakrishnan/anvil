@@ -15,6 +15,7 @@ import {
   certifyBundle,
   executableEvidenceReady,
   executableEvidenceStatuses,
+  harnessBundleHash,
   readBundleDir,
   verifyCertification,
 } from "./certify.js";
@@ -136,6 +137,36 @@ describe("certification: clean bundle", () => {
     expect(bundleHash({ ...files, "extra.txt": "x" })).not.toBe(h);
   });
 
+  it("keeps repository metadata in certification and nested files in harness identity", () => {
+    const dir = mkdtempSync(join(tmpdir(), "anvil-harness-identity-"));
+    try {
+      mkdirSync(join(dir, ".branchyard"));
+      writeFileSync(join(dir, ".branchyard", "state.db"), "live");
+      writeFileSync(join(dir, ".git"), "gitdir: ../worktrees/example");
+      mkdirSync(join(dir, "skill", ".branchyard"), { recursive: true });
+      writeFileSync(join(dir, "skill", ".branchyard", "source.txt"), "source");
+      const source = { "skill/.branchyard/source.txt": "source" };
+      expect(harnessBundleHash(dir)).toBe(bundleHash(source));
+      expect(readBundleDir(dir)).toEqual({
+        ...source,
+        ".branchyard/state.db": "live",
+        ".git": "gitdir: ../worktrees/example",
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([".branchyard", ".git"])("rejects a symlink at the harness root named %s", (name) => {
+    const dir = mkdtempSync(join(tmpdir(), "anvil-harness-link-"));
+    try {
+      symlinkSync(dir, join(dir, name), "dir");
+      expect(() => harnessBundleHash(dir)).toThrow(/Unexpected symlink/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("refuses unexpected symlinks instead of omitting them from bundle identity", () => {
     const dir = mkdtempSync(join(tmpdir(), "anvil-cert-identity-"));
     const external = join(dir, "..", `${dir.split("/").at(-1)}-external.txt`);
@@ -144,6 +175,7 @@ describe("certification: clean bundle", () => {
       writeFileSync(external, "mutable external instructions");
       symlinkSync(external, join(dir, "skill", "external.md"));
       expect(() => readBundleDir(dir)).toThrow(/Unexpected symlink.*skill\/external\.md/);
+      expect(() => harnessBundleHash(dir)).toThrow(/Unexpected symlink.*skill\/external\.md/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
       rmSync(external, { force: true });

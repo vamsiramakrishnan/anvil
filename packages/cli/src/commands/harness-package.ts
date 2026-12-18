@@ -455,9 +455,7 @@ async function runPackageHarness(
     io.err(`anvil: --skill-mode is full or lean, not '${skillMode}'.`);
     return 1;
   }
-  const { bundleHash, readBundleDir, resolveBundleDir, sdkPlan } = await import(
-    "@anvil/generators"
-  );
+  const { harnessBundleHash, resolveBundleDir, sdkPlan } = await import("@anvil/generators");
   let bundleDir: string;
   let air: AirDocument;
   try {
@@ -480,7 +478,7 @@ async function runPackageHarness(
   }
   let hash: string;
   try {
-    hash = bundleHash(readBundleDir(bundleDir));
+    hash = harnessBundleHash(bundleDir);
   } catch (error) {
     io.err(`anvil: cannot hash ${bundle}: ${(error as Error).message}`);
     return 1;
@@ -697,8 +695,9 @@ async function runConnectorsCompose(
     io.err(`anvil: --layout is harness or bundle, not '${opts.layout}'.`);
     return 1;
   }
-  const { bundleHash, generateComposite, readBundleDir, resolveBundleDir, COMPOSE_DIR } =
-    await import("@anvil/generators");
+  const { generateComposite, harnessBundleHash, resolveBundleDir, COMPOSE_DIR } = await import(
+    "@anvil/generators"
+  );
   const out = resolve(opts.out);
   const skillsRoot = resolve(opts.skillsRoot ?? dirname(out));
   const tsDir = join(out, "typescript", "src");
@@ -737,7 +736,7 @@ async function runConnectorsCompose(
       }
       try {
         const packaged = JSON.parse(readFileSync(manifest, "utf8"));
-        const hash = bundleHash(readBundleDir(bundleDir));
+        const hash = harnessBundleHash(bundleDir);
         if (
           packaged?.connector !== connector ||
           packaged.bundleHash !== hash ||

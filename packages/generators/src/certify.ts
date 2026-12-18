@@ -1,6 +1,4 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { AirDocument, AuthRequirement, Operation } from "@anvil/air";
 import {
   AirDocument as AirDocumentSchema,
@@ -26,6 +24,7 @@ import {
   generateBundle,
   resourceOptionsFromGenerationMetadata,
 } from "./bundle.js";
+import { readBundleFiles } from "./bundle-io.js";
 import { DeploymentPlanTarget } from "./deploy-targets.js";
 import {
   EVALS_REPORT_FILE,
@@ -1481,20 +1480,10 @@ export function verifyCertification(files: Record<string, string>): Certificatio
  * Any other symlink is refused so a mutable or external target cannot escape it.
  */
 export function readBundleDir(dir: string): Record<string, string> {
-  const files: Record<string, string> = {};
-  const walk = (rel: string): void => {
-    for (const entry of readdirSync(join(dir, rel), { withFileTypes: true })) {
-      const childRel = rel === "" ? entry.name : `${rel}/${entry.name}`;
-      if (entry.name === "node_modules" || (rel === "" && entry.name === ".anvil")) continue;
-      if (entry.isSymbolicLink()) {
-        throw new Error(
-          `Unexpected symlink in bundle at ${childRel}; certification cannot bind external or mutable link targets.`,
-        );
-      }
-      if (entry.isDirectory()) walk(childRel);
-      else files[childRel] = readFileSync(join(dir, childRel), "utf8");
-    }
-  };
-  walk("");
-  return files;
+  return readBundleFiles(dir, "certification");
+}
+
+/** A harness can live inside the checkout that also serves as its source bundle. */
+export function harnessBundleHash(dir: string): string {
+  return bundleHash(readBundleFiles(dir, "harness"));
 }

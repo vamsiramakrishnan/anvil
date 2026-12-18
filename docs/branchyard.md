@@ -626,6 +626,12 @@ IDs. If either check fails, the previous composite stays in place. Rebuild
 the affected package with `anvil package harness` using the same workspace,
 then compose again.
 
+When a repository root doubles as the bundle, packaging and composition
+skip its top-level `.branchyard/` state and `.git` metadata before hashing.
+Branchyard can write its database and cache connector packages there
+without invalidating the bundle. Nested paths still count, and certification
+keeps its usual file checks.
+
 ```python
 from anvil_compose import Composite, item      # PYTHONPATH=<home>/connectors/_compose/python
 
