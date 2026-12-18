@@ -74,12 +74,15 @@ export function buildMcpSurfaceSnapshot(
   // tool from the adopted surface. Group by canonical name to catch it here.
   const byCanonical = new Map<string, Set<string>>();
   for (const tool of capture.tools) {
-    if (!isPlainObject(tool.inputSchema)) {
-      diagnostics.push({
-        level: "error",
-        code: "mcp/malformed_tool_schema",
-        message: `Tool '${tool.name}' has a non-object inputSchema.`,
-      });
+    for (const field of ["inputSchema", "outputSchema"] as const) {
+      if (field === "outputSchema" && tool[field] === undefined) continue;
+      if (!isPlainObject(tool[field])) {
+        diagnostics.push({
+          level: "error",
+          code: "mcp/malformed_tool_schema",
+          message: `Tool '${tool.name}' has a non-object ${field}.`,
+        });
+      }
     }
     if (seen.has(tool.name)) {
       diagnostics.push({

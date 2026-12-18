@@ -33,13 +33,15 @@ describe("MCP adoption — capture and validation", () => {
     expect(out.captureError).toBe("unreachable");
   });
 
-  it("rejects a malformed tool schema", () => {
+  it.each(["inputSchema", "outputSchema"])("rejects a malformed tool %s", (field) => {
     const built = buildMcpSurfaceSnapshot({
       endpoint: ENDPOINT,
       protocolVersion: "1",
       server: { name: "X", version: "1" },
       transport: "stdio",
-      tools: [{ name: "bad", inputSchema: "nope" as unknown as JsonSchema }],
+      tools: [
+        { name: "bad", inputSchema: { type: "object" }, [field]: "nope" as unknown as JsonSchema },
+      ],
     });
     expect(built.ok).toBe(false);
     if (built.ok) return;
@@ -173,6 +175,20 @@ describe("MCP adoption — explicit modes", () => {
 });
 
 describe("MCP adoption — server drift", () => {
+  it("detects a response contract change without a name or argument change", () => {
+    const capture = sampleRefundServer(ENDPOINT).capture;
+    const before = buildMcpSurfaceSnapshot(capture);
+    const after = buildMcpSurfaceSnapshot({
+      ...capture,
+      tools: capture.tools.map((tool) =>
+        tool.name === "get_refund" ? { ...tool, outputSchema: { type: "object" } } : tool,
+      ),
+    });
+    if (!before.ok || !after.ok) throw new Error("expected complete snapshots");
+    expect(after.snapshot.digest).not.toBe(before.snapshot.digest);
+    expect(diffMcpSurface(before.snapshot, after.snapshot).changedTools).toEqual(["get_refund"]);
+  });
+
   it("detects added/removed/changed tools between captures", async () => {
     const first = buildMcpSurfaceSnapshot(sampleRefundServer(ENDPOINT).capture);
     const evolved = sampleRefundServer(ENDPOINT);
