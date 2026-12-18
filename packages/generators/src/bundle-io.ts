@@ -1,5 +1,5 @@
-import { existsSync, statSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { type AirDocument, type AirLoadOptions, airFromJson, airFromYaml } from "@anvil/air";
 
 /**
@@ -32,4 +32,33 @@ export function loadBundleAir(
   const json = files["air.json"];
   if (json !== undefined) return airFromJson(json, options);
   throw new Error(`No air.yaml or air.json in ${dir}. Run \`anvil compile\` first.`);
+}
+
+/** Read the source tree for certification or harness packaging. */
+export function readBundleFiles(
+  dir: string,
+  purpose: "certification" | "harness",
+): Record<string, string> {
+  const files: Record<string, string> = {};
+  const walk = (rel: string): void => {
+    for (const entry of readdirSync(join(dir, rel), { withFileTypes: true })) {
+      const childRel = rel === "" ? entry.name : `${rel}/${entry.name}`;
+      if (entry.name === "node_modules" || (rel === "" && entry.name === ".anvil")) continue;
+      if (entry.isSymbolicLink()) {
+        throw new Error(
+          `Unexpected symlink in bundle at ${childRel}; certification cannot bind external or mutable link targets.`,
+        );
+      }
+      // Skip the live database, generated packages and Git metadata before reading
+      // them. Worktrees can have a .git file. Nested names remain bundle content.
+      if (purpose === "harness" && rel === "") {
+        if (entry.name === ".git" || (entry.name === ".branchyard" && entry.isDirectory()))
+          continue;
+      }
+      if (entry.isDirectory()) walk(childRel);
+      else files[childRel] = readFileSync(join(dir, childRel), "utf8");
+    }
+  };
+  walk("");
+  return files;
 }

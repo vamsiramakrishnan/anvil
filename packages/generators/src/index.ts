@@ -11,7 +11,7 @@ export * from "./approval-record.js";
 export * from "./bundle.js";
 export * from "./bundle-discovery.js";
 export * from "./bundle-history.js";
-export * from "./bundle-io.js";
+export { loadBundleAir, resolveBundleDir } from "./bundle-io.js";
 export * from "./bundle-manifest.js";
 export * from "./bundle-reproject.js";
 export * from "./bundle-rollback.js";

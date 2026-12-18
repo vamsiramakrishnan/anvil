@@ -1,6 +1,4 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { AirDocument, AuthRequirement, Operation } from "@anvil/air";
 import {
   AirDocument as AirDocumentSchema,
@@ -26,6 +24,7 @@ import {
   generateBundle,
   resourceOptionsFromGenerationMetadata,
 } from "./bundle.js";
+import { readBundleFiles } from "./bundle-io.js";
 import { DeploymentPlanTarget } from "./deploy-targets.js";
 import {
   EVALS_REPORT_FILE,
@@ -1487,32 +1486,4 @@ export function readBundleDir(dir: string): Record<string, string> {
 /** A harness can live inside the checkout that also serves as its source bundle. */
 export function harnessBundleHash(dir: string): string {
   return bundleHash(readBundleFiles(dir, "harness"));
-}
-
-function readBundleFiles(
-  dir: string,
-  purpose: "certification" | "harness",
-): Record<string, string> {
-  const files: Record<string, string> = {};
-  const walk = (rel: string): void => {
-    for (const entry of readdirSync(join(dir, rel), { withFileTypes: true })) {
-      const childRel = rel === "" ? entry.name : `${rel}/${entry.name}`;
-      if (entry.name === "node_modules" || (rel === "" && entry.name === ".anvil")) continue;
-      if (entry.isSymbolicLink()) {
-        throw new Error(
-          `Unexpected symlink in bundle at ${childRel}; certification cannot bind external or mutable link targets.`,
-        );
-      }
-      // Skip the live database, generated packages and Git metadata before reading
-      // them. Worktrees can have a .git file. Nested names remain bundle content.
-      if (purpose === "harness" && rel === "") {
-        if (entry.name === ".git" || (entry.name === ".branchyard" && entry.isDirectory()))
-          continue;
-      }
-      if (entry.isDirectory()) walk(childRel);
-      else files[childRel] = readFileSync(join(dir, childRel), "utf8");
-    }
-  };
-  walk("");
-  return files;
 }
